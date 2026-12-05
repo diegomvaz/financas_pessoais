@@ -1,0 +1,63 @@
+# Deploy no Coolify (build pack "Docker Compose").
+# - Defina o domínio só no serviço "web" (porta 80) pela interface do Coolify.
+# - As variáveis ${...:?} aparecem como obrigatórias na aba Environment Variables.
+services:
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    expose:
+      - "80"
+    environment:
+      API_UPSTREAM: api:5000
+      BASIC_AUTH_USER: ${BASIC_AUTH_USER:?defina BASIC_AUTH_USER}
+      BASIC_AUTH_PASSWORD: ${BASIC_AUTH_PASSWORD:?defina BASIC_AUTH_PASSWORD}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  api:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "5000"
+    environment:
+      CLIENT_ID: ${CLIENT_ID:?defina CLIENT_ID}
+      CLIENT_SECRET: ${CLIENT_SECRET:?defina CLIENT_SECRET}
+      PLUGGY_ITEM_IDS: ${PLUGGY_ITEM_IDS:-}
+    volumes:
+      - financas-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  sync:
+    build: .
+    restart: unless-stopped
+    environment:
+      CLIENT_ID: ${CLIENT_ID:?defina CLIENT_ID}
+      CLIENT_SECRET: ${CLIENT_SECRET:?defina CLIENT_SECRET}
+      PLUGGY_ITEM_IDS: ${PLUGGY_ITEM_IDS:-}
+      SYNC_INTERVAL_SECONDS: ${SYNC_INTERVAL_SECONDS:-21600}  # 6h
+    volumes:
+      - financas-data:/app/data
+    # Roda o sync em loop; uma falha é registrada no log e não derruba o container
+    command:
+      - sh
+      - -c
+      - |
+        while true; do
+          echo "[$$(date -Iseconds)] iniciando sync"
+          python sync.py || echo "[$$(date -Iseconds)] sync falhou"
+          sleep "$$SYNC_INTERVAL_SECONDS"
+        done
+
+volumes:
+  financas-data:

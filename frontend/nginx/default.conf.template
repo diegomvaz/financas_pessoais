@@ -1,0 +1,41 @@
+# Processado pelo entrypoint do nginx (envsubst) na inicialização do container.
+server {
+    listen 80;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Todo o site exige login (usuário/senha das variáveis BASIC_AUTH_*)
+    auth_basic           "Financas pessoais";
+    auth_basic_user_file /etc/nginx/.htpasswd;
+
+    # Healthcheck sem login (usado pelo Docker/Coolify)
+    location = /healthz {
+        auth_basic off;
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    location /api/ {
+        proxy_pass         http://${API_UPSTREAM};
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    # Arquivos com hash no nome: cache longo
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    # SPA: qualquer outra rota cai no index.html
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri $uri/ /index.html;
+    }
+}
