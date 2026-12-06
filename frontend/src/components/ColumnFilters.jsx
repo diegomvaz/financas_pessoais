@@ -12,9 +12,9 @@ import { CLEAR, EMPTY_FILTERS, isActive } from '../filters'
 // Peças dos filtros por coluna. Cada seção recebe `filters` e `set(parcial)`.
 
 /** Botão de funil no cabeçalho da coluna, que abre o filtro dela. */
-export function FilterButton({ label, active, onClear, children, align = 'start' }) {
+export function FilterButton({ label, active, onClear, onOpenChange, children, align = 'start' }) {
   return (
-    <Popover>
+    <Popover onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost" size="icon-xs"

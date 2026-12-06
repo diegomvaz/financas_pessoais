@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter, Search } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -103,9 +103,9 @@ function SortHeader({ column, sort, onSort, filter }) {
 const label = (t) => ({ category: categoryPt(t.category) ?? 'Sem categoria', account: accountText(t) })
 
 // Celular: sem cabeçalho de colunas, os filtros ficam num botão só
-function MobileFilters({ active, sections }) {
+function MobileFilters({ active, sections, onOpenChange }) {
   return (
-    <Popover>
+    <Popover onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button variant={active ? 'secondary' : 'outline'} className="md:hidden" aria-label="Filtros">
           <ListFilter /> Filtros
@@ -155,6 +155,15 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
     () => (hideTransfers ? transactions.filter((t) => !isMovement(t)) : transactions),
     [transactions, hideTransfers])
   const [query, setQuery] = useState('')
+  // Enquanto um filtro ou a busca está em uso, a área dos resultados mantém a altura
+  // que tinha: a lista é o fim da página, e encolher a cada letra fazia o navegador
+  // rolar a página para cima. Ao fechar o filtro, volta ao tamanho normal.
+  const [holding, setHolding] = useState(false)
+  const resultsRef = useRef(null)
+  const heldHeight = useRef(0)
+  useLayoutEffect(() => {
+    if (!holding && resultsRef.current) heldHeight.current = resultsRef.current.offsetHeight
+  })
   // Transação aberta no modal de detalhes
   const [opened, setOpened] = useState(null)
   // Clique na linha abre os detalhes; cliques em botões da linha (categoria) e nos menus
@@ -212,11 +221,13 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
             placeholder="Buscar por descrição, categoria ou conta"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => setHolding(true)}
+            onBlur={() => setHolding(false)}
             className="pl-8"
             aria-label="Buscar transações"
           />
         </div>
-        <MobileFilters active={anyActive(filters)} sections={sections} />
+        <MobileFilters active={anyActive(filters)} sections={sections} onOpenChange={setHolding} />
       </div>
       {movementCount > 0 && (
         <div className="flex items-center gap-2">
@@ -229,13 +240,9 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
       )}
       <FilterChips filters={filters} set={set} shown={filtered.length} total={searched.length} />
 
-      {!filtered.length && (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          {visible.length ? 'Nenhuma transação encontrada.'
-            : transactions.length ? 'Só há transferências entre suas contas e pagamentos de fatura neste mês (ocultos).' : 'Nenhuma transação neste mês.'}
-        </p>
-      )}
 
+      {/* Resultados: mantêm a altura enquanto se digita um filtro (ver `holding`) */}
+      <div ref={resultsRef} className="space-y-4" style={holding ? { minHeight: heldHeight.current } : undefined}>
       {/* Celular: lista por dia */}
       {!wide && (
       <div className="space-y-5">
@@ -264,7 +271,8 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
       )}
 
       {/* Telas largas: tabela */}
-      {wide && filtered.length > 0 && (
+      {wide && searched.length > 0 && (
+        // o cabeçalho (com os filtros das colunas) fica mesmo sem resultados
         <div>
           {!isDefaultSort && (
             <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
@@ -283,6 +291,7 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
                   <SortHeader key={c.key} column={c} sort={sort} onSort={(key, multi) => setSort((s) => nextSort(s, key, multi, BY_KEY))}
                     filter={(
                       <FilterButton label={c.label} active={isActive[c.key](filters)} onClear={() => set(CLEAR[c.key])}
+                        onOpenChange={setHolding}
                         align={c.align === 'right' ? 'end' : 'start'}>
                         {sections[c.key]}
                       </FilterButton>
@@ -311,6 +320,13 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
           </Table>
         </div>
       )}
+      {!filtered.length && (
+        <p className="py-8 text-center text-sm text-muted-foreground">
+          {visible.length ? 'Nenhuma transação encontrada.'
+            : transactions.length ? 'Só há transferências entre suas contas e pagamentos de fatura neste mês (ocultos).' : 'Nenhuma transação neste mês.'}
+        </p>
+      )}
+      </div>
       {opened && (
         <TransactionDetail key={opened.id} t={opened} onClose={() => setOpened(null)} categories={categories}
           onChanged={onChanged} editable={editable} />
