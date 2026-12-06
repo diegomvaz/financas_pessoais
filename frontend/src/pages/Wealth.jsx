@@ -62,7 +62,6 @@ export default function Wealth({ profile }) {
   const { series, extraordinary } = data
   const first = series[0].month
   const saved = sum(series, 'result')
-  const invested = sum(series, 'invested')
   const extra = sum(series, 'extraordinary')
   const net = data.netWorth
 
@@ -90,10 +89,13 @@ export default function Wealth({ profile }) {
           valueClass={saved >= 0 ? 'text-positive' : 'text-negative'} note="receitas − despesas da visão mensal" />
         <Stat icon={Sparkles} iconClass="text-[var(--extraordinary)]" label="Extraordinário" value={money(Math.abs(extra))}
           note={extra >= 0 ? 'saídas − entradas extraordinárias' : 'entrou mais do que saiu'} />
-        <Stat icon={TrendingUp} iconClass="text-[var(--invested)]" label="Resultado do ano" value={signed(invested + extra)}
+        {/* extra = saídas − entradas; no resultado, o extraordinário entra com o sinal do
+            gráfico (+ entrou, − saiu): o quanto o patrimônio mudou no período */}
+        <Stat icon={TrendingUp} label="Resultado do ano" value={signed(saved - extra)}
+          valueClass={saved - extra >= 0 ? 'text-positive' : 'text-negative'}
           note={<>
-            <span className="block">investido {signed(invested)}</span>
-            <span className="block">+ extraordinário {signed(extra)}</span>
+            <span className="block">economizado {signed(saved)}</span>
+            <span className="block">+ extraordinário {signed(-extra)}</span>
           </>} />
       </section>
 

@@ -95,7 +95,7 @@ A página **Patrimônio** mostra os últimos 12 meses (até o mês atual) de out
 | Composição do patrimônio | cada aplicação e conta, com o saldo, a % do total e, quando o banco informa, o valor aplicado, o rendimento e o vencimento |
 | Economizado | receitas − despesas da visão mensal no período (com as receitas do mês, não a média) |
 | Extraordinário | saldo das transações marcadas como extraordinárias no período (saídas − entradas) |
-| Resultado do ano | investido (aplicado − resgatado) + extraordinário: quanto virou patrimônio no período |
+| Resultado do ano | economizado + extraordinário (+ entrou, − saiu): quanto o patrimônio mudou no período, sem contar a valorização dos investimentos |
 | Para onde foi o dinheiro | mês a mês: em barras, o economizado (negativo quando gastou mais do que entrou) e o extraordinário (+ entrou, − saiu); em linha, o patrimônio no fim do mês (ponto cheio = real, ponto vazado = estimado). Os valores maiores e o patrimônio de hoje vêm escritos no gráfico. Passe o mouse para ver também o investido e a sobra em conta (economizado − investido − saídas extraordinárias). Em "Tabela", tudo isso com receitas e despesas |
 | Extraordinários por categoria | ao lado da composição: o saldo das extraordinárias de cada categoria no período (+ entrou, − saiu). Clique numa categoria para filtrar a lista abaixo; clique de novo para tirar o filtro |
 | Transações extraordinárias | a mesma lista de transações do Painel (busca, ordenação, filtros, detalhes e troca de categoria), com as extraordinárias do período e a data com o ano. Desligar "Extraordinário" nos detalhes devolve a transação à visão mensal |
