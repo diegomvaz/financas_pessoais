@@ -163,9 +163,9 @@ function MobileSort({ sort, onChange, active }) {
   )
 }
 
-// Fora da visão mensal, ocultáveis pelo interruptor: transferências entre suas contas,
-// pagamentos de fatura e extraordinários (os investimentos continuam visíveis)
-const isMovement = (t) => t.kind === 'transfer' || t.kind === 'internal' || t.kind === 'extraordinary'
+// Fora dos totais da visão mensal, ocultáveis pelo interruptor: transferências entre
+// suas contas, pagamentos de fatura, investimentos e extraordinários (todo `kind`)
+const isMovement = (t) => Boolean(t.kind)
 
 // Preferência "ocultar movimentações entre suas contas", lembrada no navegador
 const HIDE_KEY = 'financas.hideTransfers'
@@ -297,7 +297,7 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
             <>
               <Switch id="hide-transfers" size="sm" checked={hideTransfers} onCheckedChange={setHideTransfers} />
               <Label htmlFor="hide-transfers" className="cursor-pointer text-sm font-normal text-muted-foreground">
-                Ocultar transferências entre suas contas, pagamentos de fatura e extraordinários
+                Ocultar transferências entre suas contas, faturas, investimentos e extraordinários
                 <span className="tabular">({movementCount})</span>
               </Label>
             </>
@@ -374,7 +374,7 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
       {!filtered.length && (
         <p className="py-8 text-center text-sm text-muted-foreground">
           {visible.length ? 'Nenhuma transação encontrada.'
-            : transactions.length ? 'Só há transferências entre suas contas, pagamentos de fatura e extraordinários neste mês (ocultos).' : 'Nenhuma transação neste mês.'}
+            : transactions.length ? 'Só há transferências entre suas contas, faturas, investimentos e extraordinários neste mês (ocultos).' : 'Nenhuma transação neste mês.'}
         </p>
       )}
       </div>

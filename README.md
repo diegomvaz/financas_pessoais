@@ -25,7 +25,7 @@ variáveis `PLUGGY_*` nem chegam aos containers.
   investido, extraordinário e a sobra em conta); valores grandes e pontuais (carro,
   imóvel, empréstimo) vão para a categoria Extraordinário e saem da visão mensal
 - Lista de transações com busca, ordenação por várias colunas (Ctrl+clique; no celular, por um menu),
-  filtros por coluna, final do cartão usado e opção de ocultar transferências, faturas e extraordinários
+  filtros por coluna, final do cartão usado e opção de ocultar o que fica fora dos totais (transferências, faturas, investimentos e extraordinários)
 - Detalhes de cada transação num modal: horário, quem pagou e quem recebeu (PIX, TED,
   boleto), estabelecimento, parcelas e fatura do cartão, regra que deu a categoria e o JSON da Pluggy
 - Categorias suas: troca por transação na lista, regras por descrição e por cartão

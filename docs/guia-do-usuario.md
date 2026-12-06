@@ -118,9 +118,9 @@ os vizinhos do mês atual ficam guardados, então abrem na hora.
   categorias, contas ou valor (entradas, saídas, mínimo e máximo). No celular, os
   filtros ficam no botão **Filtros**. Os filtros ativos aparecem como etiquetas acima
   da lista.
-- **Ocultar transferências entre suas contas, pagamentos de fatura e extraordinários**:
-  o interruptor tira essas linhas da lista (os investimentos continuam aparecendo).
-  A escolha fica salva no navegador.
+- **Ocultar transferências entre suas contas, faturas, investimentos e extraordinários**:
+  o interruptor tira da lista tudo o que fica fora dos totais do mês. A escolha fica
+  salva no navegador.
 - **Conta e cartão**: compras no cartão mostram o final do cartão usado (ex.: "•• 1234"),
   o que separa os cartões virtuais.
 - **Detalhes**: clique numa transação (fora da categoria) para abrir os detalhes. Aparece
