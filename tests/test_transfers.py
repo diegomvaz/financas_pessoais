@@ -98,3 +98,37 @@ def test_bill_payment_needs_same_amount_and_close_date():
     assert find_bill_payments([tx("a", "banco", 20, -500.01, "Transfers")], card) == []
     assert find_bill_payments([tx("a", "banco", 10, -500.0, "Transfers")], card) == []
     assert find_bill_payments([{**tx("a", "banco", 20, -500.0, "Transfers"), "same_person": False}], card) == []
+
+
+def test_bill_payment_card_side_as_transfer():
+    # Itaú: a conta manda "Credit card payment" e o cartão, "Transfers" (PAGAMENTO COM SALDO)
+    bank = [tx("fatura", "banco", 30, -918.02, "Credit card payment")]
+    card = [tx("saldo", "cartao", 30, -918.02, "Transfers")]
+    assert find_bill_payments(bank, card) == [("fatura", "saldo")]
+
+
+def test_bill_payment_card_transfer_needs_bill_on_bank_side():
+    # Transferência dos dois lados não indica fatura
+    assert find_bill_payments([tx("pix", "banco", 30, -918.02, "Transfers")],
+                              [tx("saldo", "cartao", 30, -918.02, "Transfers")]) == []
+
+
+def test_bill_payment_prefers_card_payment_category():
+    bank = [tx("fatura", "banco", 30, -500.0, "Credit card payment")]
+    card = [tx("transf", "cartao", 30, -500.0, "Transfers"), tx("rec", "cartao", 29, -500.0, "Credit card payment")]
+    assert find_bill_payments(bank, card) == [("fatura", "rec")]
+
+
+def test_days_counted_in_brasilia_time():
+    # Feriado: pago na sexta 01/05; o banco lança na segunda 04/05 às 23:59:59 de
+    # Brasília (05/05 em UTC). São 3 dias, não 4.
+    bank = [{**tx("fatura", "banco", 1, -1098.49, "Credit card payment"), "date": "2026-05-05T02:59:59.999Z"}]
+    card = [{**tx("saldo", "cartao", 1, -1098.49, "Transfers"), "date": "2026-05-01T08:30:40.000Z"}]
+    assert find_bill_payments(bank, card) == [("fatura", "saldo")]
+
+
+def test_bill_paid_by_boleto_to_card_bank():
+    # Boleto da fatura: pagador é você, recebedor é o banco do cartão (documentos diferentes)
+    bank = [{**tx("boleto", "banco", 27, -3644.21, "Credit card payment"), "same_person": False}]
+    card = [tx("rec", "cartao", 27, -3644.21, "Credit card payment")]
+    assert find_bill_payments(bank, card) == [("boleto", "rec")]

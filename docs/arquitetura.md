@@ -161,7 +161,9 @@ pendente cancelada) continua no banco local.
   ```
 - **Transferências entre suas contas conectadas não contam** (`financas/transfers.py`).
   O app forma pares: uma saída numa conta bancária e a entrada do mesmo valor, ao
-  centavo, em outra conta bancária do mesmo perfil, com até 3 dias de diferença.
+  centavo, em outra conta bancária do mesmo perfil, com até 3 dias de diferença
+  (contados pela data em Brasília: sem horário, os bancos mandam 23:59:59 de
+  Brasília, que em UTC já é o dia seguinte).
   Quem é dono de cada ponta vem do `paymentData` da Pluggy, que traz o CPF/CNPJ do
   pagador e do recebedor (presente em PIX e TED):
   - mesmo documento → é entre contas da mesma pessoa, e o par é confirmado;
@@ -179,7 +181,13 @@ pendente cancelada) continua no banco local.
   payment`), mesmo valor ao centavo e até 3 dias. Alguns bancos (o Nubank, por
   exemplo) mandam essa saída como `Transfers`; sem o par, a fatura contaria como
   despesa além das compras. A ponta da conta passa a ser tratada como pagamento de
-  fatura (`kind = 'internal'`, "fora do total").
+  fatura (`kind = 'internal'`, "fora do total"). O contrário também acontece: o
+  Itaú manda a conta como `Credit card payment` e o cartão como `Transfers`
+  ("PAGAMENTO COM SALDO"). Sem o par, a ponta do cartão contaria como estorno e
+  abateria as despesas. Por isso, quando a saída da conta é pagamento de fatura, uma
+  transferência no cartão também forma par (o `Credit card payment` no cartão tem
+  preferência). Num pagamento de fatura, os documentos do `paymentData` não
+  impedem o par: na fatura paga por boleto, quem recebe é o banco do cartão.
 - **Investimentos ficam fora de receitas e despesas**: aplicar (inclusive comprar
   cripto, que a Pluggy classifica como `Variable income`) e resgatar só mudam o
   dinheiro de lugar. O painel mostra à parte o saldo do mês ("R$ X investidos" ou

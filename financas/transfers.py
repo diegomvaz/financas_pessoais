@@ -21,6 +21,10 @@ O pagamento da fatura também forma par: a saída da conta bancária com o
 cartão), mesmo valor e até MAX_DAYS dias. Alguns bancos (ex.: Nubank) mandam a
 ponta da conta como "Transfers"; sem o par ela contaria como despesa, e o gasto
 já está nas compras do cartão. O painel trata essa ponta como pagamento de fatura.
+O contrário também acontece (ex.: Itaú, "PAGAMENTO COM SALDO"): a conta manda
+"Credit card payment" e o cartão, "Transfers". Sem o par, a ponta do cartão contaria
+como estorno e abateria as despesas. Por isso, quando a saída da conta é pagamento
+de fatura, uma transferência no cartão também serve de pagamento recebido.
 
 Os pares ficam em transactions.transfer_pair (o id da outra ponta) e são
 recalculados do zero a cada sincronização.
@@ -28,12 +32,24 @@ recalculados do zero a cada sincronização.
 import json
 import sqlite3
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from . import db
 
 MAX_DAYS = 3
 BILL_PAYMENT = "Credit card payment"
+
+
+def _day(iso: str) -> date:
+    """Data do lançamento em Brasília (UTC-3, sem horário de verão desde 2019).
+
+    Sem horário, os bancos mandam o fim do dia de Brasília (02:59:59 UTC do dia
+    seguinte): pela data em UTC, um lançamento de segunda pareceria de terça.
+    """
+    try:
+        return (datetime.fromisoformat(iso) - timedelta(hours=3)).date()
+    except ValueError:
+        return date.fromisoformat(iso[:10])
 
 
 def _is_transfer(category: str | None) -> bool:
@@ -69,11 +85,11 @@ def find_pairs(rows: list[dict]) -> list[tuple[str, str]]:
 
     candidates = []
     for out in (r for r in rows if r["amount"] < 0):
-        out_day = date.fromisoformat(out["date"][:10])
+        out_day = _day(out["date"])
         for cand in ins_by_cents.get(round(-out["amount"] * 100), []):
             if cand["account_id"] == out["account_id"]:
                 continue
-            gap = abs((date.fromisoformat(cand["date"][:10]) - out_day).days)
+            gap = abs((_day(cand["date"]) - out_day).days)
             if gap <= MAX_DAYS:
                 confirmed = bool(out.get("same_person")) + bool(cand.get("same_person"))
                 candidates.append((-confirmed, gap, out["date"], cand["date"], out["id"], cand["id"]))
@@ -99,22 +115,30 @@ def find_bill_payments(bank_rows: list[dict], card_rows: list[dict]) -> list[tup
     """Pares (id da saída na conta, id do pagamento recebido no cartão).
 
     bank_rows: transações de contas bancárias ainda sem par; card_rows: transações
-    de cartões. Mesmas chaves de find_pairs.
+    de cartões. Mesmas chaves de find_pairs. No cartão, o pagamento recebido é o
+    "Credit card payment" ou, se a saída da conta for pagamento de fatura, também
+    uma transferência; o primeiro tem preferência.
     """
-    outs = [r for r in bank_rows if r["amount"] < 0 and r.get("same_person") is not False
-            and (_is_transfer(r["category"]) or r["category"] == BILL_PAYMENT)]
+    # Na fatura paga por boleto, quem recebe é o banco do cartão (outro CNPJ): o
+    # paymentData só descarta transferências, não pagamentos de fatura
+    outs = [r for r in bank_rows if r["amount"] < 0
+            and (r["category"] == BILL_PAYMENT or (_is_transfer(r["category"]) and r.get("same_person") is not False))]
     payments: dict[int, list[dict]] = defaultdict(list)
     for r in card_rows:
-        if r["category"] == BILL_PAYMENT:
+        if r["category"] == BILL_PAYMENT or _is_transfer(r["category"]):
             payments[round(abs(r["amount"]) * 100)].append(r)
 
     candidates = []
     for out in outs:
-        out_day = date.fromisoformat(out["date"][:10])
+        out_day = _day(out["date"])
         for cand in payments.get(round(-out["amount"] * 100), []):
-            gap = abs((date.fromisoformat(cand["date"][:10]) - out_day).days)
+            by_category = cand["category"] == BILL_PAYMENT
+            if not by_category and out["category"] != BILL_PAYMENT:
+                continue  # transferência dos dois lados: não dá para saber se é a fatura
+            gap = abs((_day(cand["date"]) - out_day).days)
             if gap <= MAX_DAYS:
-                candidates.append((gap, _seconds_apart(out["date"], cand["date"]), out["date"], out["id"], cand["id"]))
+                candidates.append((not by_category, gap, _seconds_apart(out["date"], cand["date"]),
+                                   out["date"], out["id"], cand["id"]))
 
     used: set[str] = set()
     pairs = []
