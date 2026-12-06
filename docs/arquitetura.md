@@ -196,6 +196,28 @@ pendente cancelada) continua no banco local.
 - As categorias chegam da Pluggy em inglês e são traduzidas no frontend
   (`frontend/src/format.js`). As que não estão no mapa aparecem como vieram.
 
+## Frontend
+
+React 19 com Vite, Tailwind CSS v4 e componentes do shadcn/ui (`src/components/ui`,
+gerados pela CLI do shadcn; o lint os ignora). O tema claro/escuro usa o atributo
+`data-theme` no `<html>`.
+
+- **Funções puras** ficam em arquivos `.js` testáveis isoladamente: `format.js`
+  (moeda, datas, tradução das categorias), `sort.js` (ordenação por várias colunas)
+  e `filters.js` (filtros por coluna).
+- **Troca de mês**: o painel guarda num cache por mês as respostas de
+  `/api/dashboard` e `/api/transactions` e pré-carrega o mês anterior e o seguinte.
+  O título muda na hora e o conteúdo esmaece até os dados chegarem; a atualização
+  roda em `startTransition`. O cache é esvaziado ao atualizar os dados ou trocar uma
+  categoria. Respostas de um mês que já não é o escolhido são descartadas.
+- **Lista de transações**: monta só o layout da tela atual (tabela a partir de 768 px,
+  lista por dia abaixo disso), e o menu de categoria de cada linha só é criado ao ser
+  aberto. Gráfico, categorias e lista são memorizados (`memo`) e só re-renderizam
+  quando os dados mudam.
+- **Seletor de meses**: lista fixa dos últimos 12 meses (sem meses futuros, que só
+  têm parcelas); as setas vão até o mês mais antigo com dados (`months` do
+  `/api/dashboard`).
+
 ## Segurança
 
 | Ponto | Como é tratado |

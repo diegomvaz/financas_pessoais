@@ -64,7 +64,7 @@ consultar o banco.
 | Receitas do mês | tudo que entrou no mês escolhido |
 | Despesas do mês | tudo que saiu, **sem** o pagamento da fatura do cartão |
 | Resultado do mês | receitas menos despesas |
-| Receitas e despesas | os últimos 6 meses; clique num mês para abri-lo, ou use "Ver tabela" |
+| Receitas e despesas | os 6 meses até o mês escolhido; clique num mês para abri-lo, ou use "Tabela" |
 | Despesas por categoria | onde o dinheiro foi gasto no mês, conforme a categoria da Pluggy ou a das suas regras (por descrição ou pelo cartão usado) |
 
 **Por que o pagamento da fatura não conta como despesa?** Cada compra no cartão já
@@ -75,6 +75,26 @@ entraria duas vezes. Na lista de transações, esses pagamentos aparecem em cinz
 o dinheiro só muda de lugar. Essas transações ficam fora dos totais, aparecem com o
 selo "investimento" e o cartão **Resultado** mostra quanto você investiu (ou resgatou)
 no mês. Rendimentos e dividendos contam como receita.
+
+**Escolhendo o mês.** Clique no nome do mês para ver a lista dos últimos 12 meses
+(o atual e os anteriores; a cada mês novo, o mais antigo sai). As setas ‹ › andam
+mês a mês e vão além da lista, até o mês mais antigo com dados. Meses já abertos e
+os vizinhos do mês atual ficam guardados, então abrem na hora.
+
+### Lista de transações
+
+- **Buscar**: o campo no topo procura na descrição, na categoria e na conta.
+- **Ordenar**: clique no cabeçalho de uma coluna; clique de novo para inverter. Com
+  **Ctrl** (⌘ no Mac) pressionado, a coluna entra como critério seguinte, para
+  ordenar por mais de uma. "Voltar à ordem por data" desfaz.
+- **Filtrar**: o funil de cada coluna filtra por dias, trecho da descrição,
+  categorias, contas ou valor (entradas, saídas, mínimo e máximo). No celular, os
+  filtros ficam no botão **Filtros**. Os filtros ativos aparecem como etiquetas acima
+  da lista.
+- **Ocultar transferências entre suas contas e pagamentos de fatura**: o interruptor
+  tira da lista as linhas que não contam nos totais. A escolha fica salva no navegador.
+- **Conta e cartão**: compras no cartão mostram o final do cartão usado (ex.: "•• 1234"),
+  o que separa os cartões virtuais.
 
 **Trocando a categoria de uma transação.** Na lista de transações, clique na
 categoria e escolha outra, ou digite um nome novo e clique em **Criar**. A troca vale

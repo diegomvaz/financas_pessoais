@@ -17,9 +17,15 @@ variáveis `PLUGGY_*` nem chegam aos containers.
 ## Funcionalidades
 
 - Painel: saldo em contas, receitas e despesas do mês, evolução de 6 meses,
-  despesas por categoria, contas e transações
+  despesas por categoria, contas e transações; tema claro e escuro; feito também para celular
+- Totais sem dupla contagem: pagamento de fatura, transferências entre suas contas
+  e investimentos ficam fora de receitas e despesas
+- Lista de transações com busca, ordenação por várias colunas (Ctrl+clique),
+  filtros por coluna, final do cartão usado e opção de ocultar transferências e faturas
+- Categorias suas: troca por transação na lista, regras por descrição e por cartão
+  (cartões virtuais por tipo de gasto)
 - Conexões bancárias pelo Item ID, pelo widget Pluggy Connect ou pela lista em `PLUGGY_ITEM_IDS`
-- Sincronização automática (padrão: a cada 6h) e sob demanda
+- Sincronização automática (padrão: a cada 6h) e sob demanda, com o botão "Atualizar dados"
 - Seletor de perfil quando os dois estão configurados
 
 ## Stack
@@ -28,7 +34,7 @@ variáveis `PLUGGY_*` nem chegam aos containers.
 |---|---|
 | Backend | Python 3.12+, Flask, gunicorn |
 | Banco | SQLite (arquivo único, em volume Docker) |
-| Frontend | React 19 + Vite, Tailwind CSS e shadcn/ui; gráficos com Recharts; servido por nginx |
+| Frontend | React 19 + Vite, Tailwind CSS e shadcn/ui; gráficos com Recharts; busca de categorias com cmdk; servido por nginx |
 | Sync | processo Python em loop (`python -m financas.sync --loop`) |
 | Deploy | Docker Compose no Coolify |
 
@@ -71,13 +77,16 @@ financas/            backend (pacote Python)
   profiles.py        perfis "pessoal" e "demo" (credenciais do ambiente)
   sync.py            sincronização com a Pluggy (CLI e funções usadas pela API)
   reports.py         consultas do painel (sempre filtradas por perfil)
+  transfers.py       pares de transferências entre suas contas e de pagamentos de fatura
+  rules.py           regras de categoria suas (transação, descrição, cartão) e CLI
   db.py              schema SQLite, migração e gravação
   pluggy.py          cliente da API da Pluggy
 frontend/            React (Vite) + nginx
   src/pages/         Painel e Conexões
   src/components/    gráficos, lista de transações etc.; ui/ = componentes do shadcn (gerados)
+  src/*.js           funções puras (formatação, ordenação, filtros) e hooks (tema, media query)
   nginx/             configuração do nginx (proxy /api)
-tests/               testes da API (pytest)
+tests/               testes da API, das regras e dos pares de transferência (pytest)
 docs/                documentação
 Dockerfile           imagem dos serviços api e sync
 docker-compose.yml   stack de produção (Coolify), só com a demonstração
