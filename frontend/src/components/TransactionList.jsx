@@ -16,12 +16,18 @@ import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import CategoryPicker from './CategoryPicker'
 import { useMediaQuery } from '../media'
+import { OUTSIDE, accountText } from '../transactions'
+import TransactionDetail from './TransactionDetail'
 
-// Transações fora dos totais de receita e despesa (campo `kind` da API)
-const OUTSIDE = {
-  transfer: { label: 'entre suas contas', hint: 'Transferência entre suas contas conectadas: o dinheiro só muda de conta, então não entra no total' },
-  internal: { label: 'fora do total', hint: 'Pagamento de fatura: os gastos já contam no cartão, então não entra no total' },
-  investment: { label: 'investimento', hint: 'Aplicação ou resgate: o dinheiro muda de lugar, então não é receita nem despesa' },
+// Descrição clicável: abre os detalhes (também pelo teclado)
+function DetailButton({ t, onOpen, className }) {
+  return (
+    <button type="button" onClick={() => onOpen(t)} title="Ver detalhes"
+      className={cn('min-w-0 rounded-sm text-left hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
+        'underline-offset-2', className)}>
+      {t.description}
+    </button>
+  )
 }
 
 // De onde veio a categoria: escolhida por você, regra sua (financas/rules.py) ou Pluggy
@@ -93,9 +99,6 @@ function SortHeader({ column, sort, onSort, filter }) {
   )
 }
 
-// Conta com o final do cartão (cartões virtuais aparecem separados)
-const accountText = (t) => (t.card_number ? `${t.account_name ?? '—'} •• ${t.card_number}` : t.account_name ?? '—')
-
 // Rótulos como aparecem na tela (os filtros comparam por eles)
 const label = (t) => ({ category: categoryPt(t.category) ?? 'Sem categoria', account: accountText(t) })
 
@@ -152,6 +155,14 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
     () => (hideTransfers ? transactions.filter((t) => !isMovement(t)) : transactions),
     [transactions, hideTransfers])
   const [query, setQuery] = useState('')
+  // Transação aberta no modal de detalhes
+  const [opened, setOpened] = useState(null)
+  // Clique na linha abre os detalhes; cliques em botões da linha (categoria) e nos menus
+  // que eles abrem (renderizados fora da linha, mas que propagam por ela no React) não
+  const openRow = (t) => (e) => {
+    if (!e.currentTarget.contains(e.target) || e.target.closest('button, a, input')) return
+    setOpened(t)
+  }
   const [sort, setSort] = useState(DEFAULT_SORT)
   const set = (partial) => onFiltersChange((f) => ({ ...f, ...partial }))
 
@@ -233,9 +244,10 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
             <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{dayHeader(day)}</h3>
             <ul className="divide-y">
               {items.map((t) => (
-                <li key={t.id} className={cn('flex items-start justify-between gap-3 py-2.5', isMovement(t) && 'opacity-60')}>
+                <li key={t.id} onClick={openRow(t)}
+                  className={cn('flex cursor-pointer items-start justify-between gap-3 py-2.5', isMovement(t) && 'opacity-60')}>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{t.description}</p>
+                    <DetailButton t={t} onOpen={setOpened} className="block w-full truncate text-sm font-medium" />
                     <p className="truncate text-xs text-muted-foreground">
                       <CategoryPicker t={t} categories={categories} onChanged={onChanged} editable={editable} hint={ruleHint(t)} /> · {accountText(t)}
                       {t.status === 'PENDING' && <> · <span className="text-foreground/70">pendente</span></>}
@@ -280,11 +292,11 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
             </TableHeader>
             <TableBody>
               {sorted.map((t) => (
-                <TableRow key={t.id} className={cn(isMovement(t) && 'text-muted-foreground')}>
+                <TableRow key={t.id} onClick={openRow(t)} className={cn('cursor-pointer', isMovement(t) && 'text-muted-foreground')}>
                   <TableCell className="tabular text-muted-foreground">{dateShort(t.date).slice(0, 5)}</TableCell>
                   <TableCell className="max-w-72">
                     <div className="flex items-center gap-2">
-                      <span className="truncate">{t.description}</span>
+                      <DetailButton t={t} onOpen={setOpened} className="truncate" />
                       <Tags t={t} />
                     </div>
                   </TableCell>
@@ -298,6 +310,10 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
             </TableBody>
           </Table>
         </div>
+      )}
+      {opened && (
+        <TransactionDetail key={opened.id} t={opened} onClose={() => setOpened(null)} categories={categories}
+          onChanged={onChanged} editable={editable} />
       )}
     </div>
   )

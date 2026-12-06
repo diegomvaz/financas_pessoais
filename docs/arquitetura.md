@@ -207,8 +207,8 @@ gerados pela CLI do shadcn; o lint os ignora). O tema claro/escuro usa o atribut
 `data-theme` no `<html>`.
 
 - **Funções puras** ficam em arquivos `.js` testáveis isoladamente: `format.js`
-  (moeda, datas, tradução das categorias), `sort.js` (ordenação por várias colunas)
-  e `filters.js` (filtros por coluna).
+  (moeda, datas, tradução das categorias), `sort.js` (ordenação por várias colunas),
+  `filters.js` (filtros por coluna) e `details.js` (códigos dos detalhes da transação).
 - **Troca de mês**: o painel guarda num cache por mês as respostas de
   `/api/dashboard` e `/api/transactions` e pré-carrega o mês anterior e o seguinte.
   O título muda na hora e o conteúdo esmaece até os dados chegarem; a atualização
@@ -218,6 +218,17 @@ gerados pela CLI do shadcn; o lint os ignora). O tema claro/escuro usa o atribut
   lista por dia abaixo disso), e o menu de categoria de cada linha só é criado ao ser
   aberto. Gráfico, categorias e lista são memorizados (`memo`) e só re-renderizam
   quando os dados mudam.
+- **Detalhes da transação** (`TransactionDetail.jsx`): clicar numa linha (ou na
+  descrição, pelo teclado) abre um modal que busca `GET /api/transactions/<id>`. A
+  resposta traz os campos da lista, o JSON completo da Pluggy (`raw`), a conexão, a
+  regra que deu a categoria (`rule`, de `rules.applied_rule`) e a outra ponta de uma
+  transferência ou pagamento de fatura (`pair`). Numa compra parcelada, `installments`
+  traz o valor total: a Pluggy não o manda, então é a soma das parcelas da mesma compra
+  (mesmo cartão, `purchaseDate` e `totalInstallments`) ou, faltando alguma, parcela ×
+  quantidade (`exact: false`). Os códigos da Pluggy (tipo de
+  operação, forma de pagamento, banco, MCC) são traduzidos em `details.js`. O horário
+  só aparece quando a fonte informa um: meia-noite ou 23:59:59 de Brasília significam
+  "sem horário"; no cartão vale `creditCardMetadata.transactionDateTime`.
 - **Filtro pelas categorias**: os filtros da lista ficam no painel (`Dashboard.jsx`);
   clicar numa barra de "Despesas por categoria" marca só aquela categoria no filtro
   da coluna Categoria e rola até a lista. Clicar de novo tira o filtro.

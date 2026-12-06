@@ -107,6 +107,19 @@ def remove_rule(conn: sqlite3.Connection, profile_id: str, rule_id: int) -> bool
     return cur.rowcount > 0
 
 
+def applied_rule(conn: sqlite3.Connection, profile_id: str, transaction_id: str) -> dict | None:
+    """A regra que dá a categoria da transação (a mesma escolha de apply_rules), ou None."""
+    for r in conn.execute(
+        f"SELECT id, kind, match, category FROM category_rules WHERE profile = ? ORDER BY {_PRIORITY}, id",
+        (profile_id,),
+    ):
+        cond, extra = _MATCH[r["kind"]]
+        if conn.execute(f"SELECT 1 FROM transactions WHERE id = ? AND {cond}",
+                        (transaction_id, r["match"], profile_id, *extra)).fetchone():
+            return dict(r)
+    return None
+
+
 def apply_rules(conn: sqlite3.Connection, profile_id: str) -> None:
     """Recalcula transactions.user_category do perfil a partir das regras."""
     rules = conn.execute(

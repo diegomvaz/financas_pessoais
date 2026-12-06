@@ -266,3 +266,58 @@ def test_change_category_checks_profile_and_demo(client):
     assert put(client, f"/api/transactions/{other}/category", "pessoal", {"category": "X"}).status_code == 404
     assert put(client, f"/api/transactions/{other}/category", "demo", {"category": "X"}).status_code == 403
     assert put(client, f"/api/transactions/acc-{PERSONAL_ITEM}-2/category", "pessoal", {"category": 5}).status_code == 400
+
+
+# --- detalhes da transação ---------------------------------------------------------
+
+def test_transaction_detail(client):
+    tx_id = f"card-{PERSONAL_ITEM}-5"  # mercado de 120 no cartão
+    t = get(client, f"/api/transactions/{tx_id}", "pessoal").json
+    assert t["description"] == "tx 5" and t["flow"] == -120.0 and t["account_type"] == "CREDIT"
+    assert t["raw"]["id"] == tx_id and t["connector_name"] == "Meu Banco"
+    assert t["category_source"] == "pluggy" and t["rule"] is None
+
+    # categoria escolhida por você: o detalhe diz qual regra a deu
+    put(client, f"/api/transactions/{tx_id}/category", "pessoal", {"category": "Leisure"})
+    t = get(client, f"/api/transactions/{tx_id}", "pessoal").json
+    assert t["rule"]["kind"] == "transaction" and t["rule"]["category"] == "Leisure"
+    put(client, f"/api/transactions/{tx_id}/category", "pessoal", {"category": None})
+
+
+def test_transaction_detail_pair(client):
+    # pagamento da fatura na conta, pareado com o pagamento recebido no cartão
+    t = get(client, f"/api/transactions/acc-{PERSONAL_ITEM}-3", "pessoal").json
+    assert t["pair"]["id"] == f"card-{PERSONAL_ITEM}-8" and t["pair"]["account_type"] == "CREDIT"
+
+
+def test_transaction_detail_checks_profile(client):
+    assert get(client, f"/api/transactions/acc-{DEMO_ITEM}-2", "pessoal").status_code == 404
+    assert get(client, f"/api/transactions/acc-{DEMO_ITEM}-2", "demo").status_code == 200
+    assert get(client, "/api/transactions/nao-existe", "demo").status_code == 404
+
+
+def test_transaction_detail_installments(client):
+    import json
+    from financas import db
+    card = f"card-{PERSONAL_ITEM}"
+    meta = {"purchaseDate": "2026-10-05T22:10:00.123Z", "totalInstallments": 3}
+    conn = db.connect()
+    with conn:
+        for n, amount in ((1, 100.01), (2, 100.0), (3, 100.0)):
+            raw = {"id": f"parc-{n}", "accountId": card, "amount": amount,
+                   "creditCardMetadata": {**meta, "installmentNumber": n}}
+            conn.execute("INSERT INTO transactions (id, account_id, date, description, amount, raw, synced_at)"
+                         " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         (f"parc-{n}", card, f"2026-1{n - 1}-05T03:00:00.000Z", "Loja 1/3", amount, json.dumps(raw), db.now()))
+    try:
+        inst = get(client, "/api/transactions/parc-2", "pessoal").json["installments"]
+        assert inst == {"count": 3, "known": 3, "total": 300.01, "exact": True}  # todas aqui: soma
+        with conn:
+            conn.execute("DELETE FROM transactions WHERE id = 'parc-1'")
+        inst = get(client, "/api/transactions/parc-2", "pessoal").json["installments"]
+        assert inst == {"count": 3, "known": 2, "total": 300.0, "exact": False}  # falta uma: parcela × 3
+        assert get(client, f"/api/transactions/{card}-5", "pessoal").json["installments"] is None  # à vista
+    finally:
+        with conn:
+            conn.execute("DELETE FROM transactions WHERE id LIKE 'parc-%'")
+        conn.close()

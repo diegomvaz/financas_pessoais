@@ -1,4 +1,5 @@
 """Consultas do painel. TODAS filtram pelo perfil (via items.profile)."""
+import json
 import sqlite3
 
 # Categorias que só movem dinheiro entre as próprias contas e não são receita nem
@@ -148,6 +149,10 @@ def categories(conn: sqlite3.Connection, profile: str) -> list[str]:
 
 
 def transactions(conn: sqlite3.Connection, profile: str, month: str) -> list[dict]:
+    return _transaction_rows(conn, profile, "substr(t.date, 1, 7) = ?", (month,))
+
+
+def _transaction_rows(conn: sqlite3.Connection, profile: str, where: str, params: tuple) -> list[dict]:
     rows = conn.execute(
         f"""SELECT t.id, t.date, t.description, t.amount, {FLOW_SQL} AS flow, t.type,
                    {CATEGORY_SQL} AS category, t.category AS pluggy_category, t.status,
@@ -158,10 +163,66 @@ def transactions(conn: sqlite3.Connection, profile: str, month: str) -> list[dic
                    CASE WHEN {_IS_INTERNAL} THEN 'internal'
                         WHEN {_IS_OWN_TRANSFER} THEN 'transfer'
                         WHEN {_IS_INVESTMENT} THEN 'investment' END AS kind
-            {_USER_TX} AND substr(t.date, 1, 7) = ?
+            {_USER_TX} AND {where}
             ORDER BY t.date DESC""",
-        (profile, month),
+        (profile, *params),
     ).fetchall()
     # kind: 'transfer' (entre suas contas), 'internal' (pagamento de fatura) e
     # 'investment' ficam fora dos totais
     return [dict(r) for r in rows]
+
+
+def transaction_detail(conn: sqlite3.Connection, profile: str, tx_id: str) -> dict | None:
+    """Uma transação com tudo o que se sabe dela, para o modal de detalhes.
+
+    Além dos campos da lista: o JSON completo da Pluggy (`raw`: horário, PIX, cartão,
+    estabelecimento...), a conexão, a regra sua que deu a categoria (`rule`) e a outra
+    ponta da transferência ou do pagamento de fatura (`pair`).
+    """
+    from .rules import applied_rule  # rules importa este módulo
+
+    found = _transaction_rows(conn, profile, "t.id = ?", (tx_id,))
+    if not found:
+        return None
+    tx = found[0]
+    extra = conn.execute(
+        """SELECT t.raw, t.transfer_pair, t.synced_at, i.connector_name, a.number AS account_number
+           FROM transactions t JOIN accounts a ON a.id = t.account_id JOIN items i ON i.id = a.item_id
+           WHERE t.id = ?""",
+        (tx_id,),
+    ).fetchone()
+    tx.update(raw=json.loads(extra["raw"] or "{}"), connector_name=extra["connector_name"],
+              account_number=extra["account_number"], synced_at=extra["synced_at"])
+    tx["rule"] = applied_rule(conn, profile, tx_id) if tx["category_source"] != "pluggy" else None
+    pair = extra["transfer_pair"] and _transaction_rows(conn, profile, "t.id = ?", (extra["transfer_pair"],))
+    tx["pair"] = {k: pair[0][k] for k in ("id", "date", "description", "flow", "account_name", "account_type",
+                                           "card_number")} if pair else None
+    tx["installments"] = _installments(conn, tx["raw"])
+    return tx
+
+
+def _installments(conn: sqlite3.Connection, raw: dict) -> dict | None:
+    """Compra parcelada no cartão: valor total e quantas parcelas estão no banco.
+
+    A Pluggy não manda o total (`totalAmount` vem vazio). As parcelas da mesma compra
+    têm o mesmo cartão, a mesma data da compra (com milissegundos) e o mesmo número de
+    parcelas. Com todas aqui, o total é a soma; faltando alguma (as de antes do
+    histórico), é estimado como parcela × quantidade.
+    """
+    meta = raw.get("creditCardMetadata") or {}
+    count, purchase = meta.get("totalInstallments"), meta.get("purchaseDate")
+    if not (isinstance(count, int) and count > 1 and purchase):
+        return None
+    by_number = {}
+    for r in conn.execute(
+        """SELECT json_extract(raw, '$.creditCardMetadata.installmentNumber') AS n, amount FROM transactions
+           WHERE account_id = ? AND json_extract(raw, '$.creditCardMetadata.purchaseDate') = ?
+             AND json_extract(raw, '$.creditCardMetadata.totalInstallments') = ?""",
+        (raw.get("accountId"), purchase, count),
+    ):
+        by_number[r["n"]] = abs(r["amount"])
+    exact = len(by_number) == count
+    total = sum(by_number.values()) if exact else abs(raw.get("amount") or 0) * count
+    if meta.get("totalAmount"):  # se um dia a Pluggy mandar, vale o dela
+        total, exact = abs(meta["totalAmount"]), True
+    return {"count": count, "known": len(by_number), "total": round(total, 2), "exact": exact}

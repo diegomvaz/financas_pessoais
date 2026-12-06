@@ -245,6 +245,15 @@ def list_transactions():
     return {"month": month, "transactions": reports.transactions(conn, pid, month)}
 
 
+@app.get("/api/transactions/<tx_id>")
+@with_profile
+def transaction_detail(tx_id):
+    tx = reports.transaction_detail(get_db(), g.profile.id, tx_id)
+    if tx is None:
+        raise ApiError("transação não encontrada", 404)
+    return tx
+
+
 @app.get("/api/categories")
 @with_profile
 def list_categories():

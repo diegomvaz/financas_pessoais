@@ -22,6 +22,8 @@ variáveis `PLUGGY_*` nem chegam aos containers.
   e investimentos ficam fora de receitas e despesas
 - Lista de transações com busca, ordenação por várias colunas (Ctrl+clique),
   filtros por coluna, final do cartão usado e opção de ocultar transferências e faturas
+- Detalhes de cada transação num modal: horário, quem pagou e quem recebeu (PIX, TED,
+  boleto), estabelecimento, parcelas e fatura do cartão, regra que deu a categoria e o JSON da Pluggy
 - Categorias suas: troca por transação na lista, regras por descrição e por cartão
   (cartões virtuais por tipo de gasto)
 - Conexões bancárias pelo Item ID, pelo widget Pluggy Connect ou pela lista em `PLUGGY_ITEM_IDS`

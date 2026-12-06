@@ -95,6 +95,14 @@ os vizinhos do mês atual ficam guardados, então abrem na hora.
   tira da lista as linhas que não contam nos totais. A escolha fica salva no navegador.
 - **Conta e cartão**: compras no cartão mostram o final do cartão usado (ex.: "•• 1234"),
   o que separa os cartões virtuais.
+- **Detalhes**: clique numa transação (fora da categoria) para abrir os detalhes. Aparece
+  o que o banco informou: horário, quem pagou e quem recebeu um PIX, TED ou boleto (nome,
+  CPF/CNPJ, banco, agência e conta), o estabelecimento (razão social, CNPJ, atividade),
+  no cartão a parcela, a fatura e o tipo de estabelecimento (numa compra parcelada, também
+  o valor total e a data e hora da compra; o total é estimado quando faltam parcelas antigas), de onde veio a categoria
+  (Pluggy, regra sua ou escolhida por você) e, numa transferência entre suas contas,
+  a outra ponta. O que o banco não manda não aparece. Em "Dados técnicos" está o JSON
+  completo da Pluggy.
 
 **Trocando a categoria de uma transação.** Na lista de transações, clique na
 categoria e escolha outra, ou digite um nome novo e clique em **Criar**. A troca vale
