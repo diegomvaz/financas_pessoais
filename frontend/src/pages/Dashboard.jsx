@@ -176,7 +176,9 @@ export default function Dashboard({ profile, goToSettings }) {
       </section>
 
       {/* Transações */}
-      <Card ref={txCard} className="scroll-mt-4">
+      {/* overflow-clip (e não hidden): não cria área de rolagem, então o cabeçalho da
+          tabela de transações gruda no topo da página */}
+      <Card ref={txCard} className="scroll-mt-4 overflow-clip">
         <CardHeader>
           <CardTitle>Transações</CardTitle>
           <CardDescription>{monthTitle(data.month)}</CardDescription>

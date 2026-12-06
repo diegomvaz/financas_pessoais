@@ -61,15 +61,17 @@ function Tags({ t }) {
   )
 }
 
-// Colunas ordenáveis da tabela. `first`: sentido do primeiro clique.
+// Colunas ordenáveis da tabela. `first`: sentido do primeiro clique. Larguras fixas
+// (table-fixed): a descrição fica com o resto, e textos longos terminam em "…", para
+// a tabela caber sem rolagem lateral (que impediria o cabeçalho fixo)
 const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true })
 const COLUMNS = [
   { key: 'date', label: 'Data', first: 'desc', className: 'w-24', compare: (a, b) => a.date.localeCompare(b.date) },
   { key: 'description', label: 'Descrição', first: 'asc', compare: (a, b) => collator.compare(a.description ?? '', b.description ?? '') },
-  { key: 'category', label: 'Categoria', first: 'asc',
+  { key: 'category', label: 'Categoria', first: 'asc', className: 'w-[20%]',
     compare: (a, b) => collator.compare(categoryPt(a.category) ?? '', categoryPt(b.category) ?? '') },
-  { key: 'account', label: 'Conta', first: 'asc', compare: (a, b) => collator.compare(accountText(a), accountText(b)) },
-  { key: 'value', label: 'Valor', first: 'desc', align: 'right', compare: (a, b) => a.flow - b.flow },
+  { key: 'account', label: 'Conta', first: 'asc', className: 'w-[22%]', compare: (a, b) => collator.compare(accountText(a), accountText(b)) },
+  { key: 'value', label: 'Valor', first: 'desc', align: 'right', className: 'w-36', compare: (a, b) => a.flow - b.flow },
 ]
 const BY_KEY = Object.fromEntries(COLUMNS.map((c) => [c.key, c]))
 function SortHeader({ column, sort, onSort, filter }) {
@@ -331,8 +333,10 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
       {wide && searched.length > 0 && (
         // o cabeçalho (com os filtros das colunas) fica mesmo sem resultados
         <div>
-          <Table>
-            <TableHeader>
+          {/* Cabeçalho fixo ao rolar a página, logo abaixo da barra do app (h-14). Sem
+              overflow no contêiner: com ele, o sticky valeria só dentro da tabela */}
+          <Table containerClassName="overflow-x-visible" className="table-fixed">
+            <TableHeader className="sticky top-14 z-10 bg-card [&_tr]:border-b-0 [&_th]:shadow-[inset_0_-1px_0_var(--border)]">
               <TableRow>
                 {COLUMNS.map((c) => (
                   <SortHeader key={c.key} column={c} sort={sort} onSort={(key, multi) => setSort((s) => nextSort(s, key, multi, BY_KEY))}
@@ -350,16 +354,16 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
               {sorted.map((t) => (
                 <TableRow key={t.id} onClick={openRow(t)} className={cn('cursor-pointer', isMovement(t) && 'text-muted-foreground')}>
                   <TableCell className="tabular text-muted-foreground">{dateShort(t.date).slice(0, 5)}</TableCell>
-                  <TableCell className="max-w-72">
+                  <TableCell>
                     <div className="flex items-center gap-2">
                       <DetailButton t={t} onOpen={setOpened} className="truncate" />
                       <Tags t={t} />
                     </div>
                   </TableCell>
-                  <TableCell className="max-w-56 text-muted-foreground">
+                  <TableCell className="truncate text-muted-foreground">
                     <CategoryPicker t={t} categories={categories} onChanged={onChanged} editable={editable} hint={ruleHint(t)} />
                   </TableCell>
-                  <TableCell className="max-w-48 truncate text-muted-foreground">{accountText(t)}</TableCell>
+                  <TableCell className="truncate text-muted-foreground" title={accountText(t)}>{accountText(t)}</TableCell>
                   <TableCell className="text-right"><Amount t={t} /></TableCell>
                 </TableRow>
               ))}
