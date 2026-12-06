@@ -77,8 +77,9 @@ items 1───n accounts 1───n transactions
 
 - Cada item pertence a um só perfil. Um Item ID que já está em outro perfil é recusado (409).
 - As exclusões são em cascata: remover um item apaga suas contas e transações.
-- A versão do schema fica em `PRAGMA user_version` (atual: 3). A migração 2 → 3
-  só adiciona a coluna `transfer_pair`. Bancos mais antigos são recriados, porque
+- A versão do schema fica em `PRAGMA user_version` (atual: 4). As migrações
+  2 → 3 → 4 só adicionam o que falta: as colunas `transfer_pair` e `user_category`
+  e a tabela `category_rules`. Bancos mais antigos são recriados, porque
   os dados são só um cache da Pluggy e voltam no próximo sync.
 
 ## Sincronização
@@ -133,6 +134,19 @@ pendente cancelada) continua no banco local.
     mais numerosas que pagamentos.
   - A lista de transações recebe `flow`, o valor do ponto de vista do seu bolso
     (positivo entrou, negativo saiu). É ele que define o sinal exibido.
+- **Regras de categoria suas** (`financas/rules.py`): "descrição contém X → categoria Y".
+  A regra vence a categoria da Pluggy, e as demais regras do painel usam essa
+  categoria efetiva. Por exemplo, uma regra para `Investments` tira a transação
+  dos totais. As regras ficam no banco local (tabela `category_rules`), e não no
+  código, porque costumam ter dados pessoais. Elas são reaplicadas a cada sync e
+  gravadas em `transactions.user_category`. A lista de transações devolve
+  `category` (efetiva) e `pluggy_category` (original). Por enquanto, as regras
+  são gerenciadas pela linha de comando:
+  ```
+  python -m financas.rules list
+  python -m financas.rules add "TRECHO DA DESCRIÇÃO" "Categoria"
+  python -m financas.rules remove <id>
+  ```
 - **Transferências entre suas contas conectadas não contam** (`financas/transfers.py`).
   O app forma pares: uma saída numa conta bancária e a entrada do mesmo valor, ao
   centavo, em outra conta bancária do mesmo perfil, com até 3 dias de diferença. As

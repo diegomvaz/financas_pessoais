@@ -19,7 +19,9 @@ def _sql_list(values: tuple[str, ...]) -> str:
     return ", ".join("'" + v.replace("'", "''") + "'" for v in values)
 
 
-_CATEGORY = "COALESCE(t.category, '')"
+# Categoria efetiva: a da sua regra (rules.py), senão a da Pluggy
+CATEGORY_SQL = "COALESCE(t.user_category, t.category)"
+_CATEGORY = f"COALESCE({CATEGORY_SQL}, '')"
 _IS_INTERNAL = f"{_CATEGORY} IN ({_sql_list(EXCLUDED_CATEGORIES)})"
 # Transferência entre suas contas conectadas (par encontrado em transfers.py)
 _IS_OWN_TRANSFER = "t.transfer_pair IS NOT NULL"
@@ -87,7 +89,7 @@ def month_summary(conn: sqlite3.Connection, profile: str, month: str) -> dict:
         params,
     ).fetchone()
     categories = conn.execute(
-        f"""SELECT COALESCE(t.category, 'Sem categoria') AS category,
+        f"""SELECT COALESCE({CATEGORY_SQL}, 'Sem categoria') AS category,
                    SUM({EXPENSE_SQL}) AS total, COUNT(*) AS count
             {_USER_TX} AND substr(t.date, 1, 7) = ? AND {EXPENSE_SQL} IS NOT NULL AND {_EXCLUDED_SQL}
             GROUP BY 1 HAVING total > 0 ORDER BY total DESC""",
@@ -132,7 +134,8 @@ def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: i
 
 def transactions(conn: sqlite3.Connection, profile: str, month: str) -> list[dict]:
     rows = conn.execute(
-        f"""SELECT t.id, t.date, t.description, t.amount, {FLOW_SQL} AS flow, t.type, t.category, t.status,
+        f"""SELECT t.id, t.date, t.description, t.amount, {FLOW_SQL} AS flow, t.type,
+                   {CATEGORY_SQL} AS category, t.category AS pluggy_category, t.status,
                    a.name AS account_name, a.type AS account_type,
                    CASE WHEN {_IS_OWN_TRANSFER} THEN 'transfer'
                         WHEN {_IS_INTERNAL} THEN 'internal'

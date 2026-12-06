@@ -12,7 +12,7 @@ DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "financas.db
 def db_path() -> Path:
     return Path(os.getenv("DB_PATH") or DEFAULT_DB_PATH)
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS items (
@@ -49,7 +49,15 @@ SCHEMA = [
         status          TEXT,                       -- POSTED / PENDING
         raw             TEXT NOT NULL,              -- JSON completo da Pluggy
         synced_at       TEXT NOT NULL,
-        transfer_pair   TEXT                        -- outra ponta de uma transferência entre suas contas (transfers.py)
+        transfer_pair   TEXT,                       -- outra ponta de uma transferência entre suas contas (transfers.py)
+        user_category   TEXT                        -- categoria dada por uma regra sua (rules.py); vence a da Pluggy
+    )""",
+    """CREATE TABLE IF NOT EXISTS category_rules (
+        id              INTEGER PRIMARY KEY,
+        profile         TEXT NOT NULL,
+        match           TEXT NOT NULL,              -- trecho da descrição (sem diferenciar maiúsculas)
+        category        TEXT NOT NULL,
+        created_at      TEXT NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_items_profile ON items(profile)",
     "CREATE INDEX IF NOT EXISTS idx_accounts_item ON accounts(item_id)",
@@ -89,9 +97,15 @@ def migrate(conn: sqlite3.Connection) -> None:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version >= SCHEMA_VERSION:
             return
-        if version == 2:
-            # 2 -> 3: pares de transferência entre suas contas (preenchidos no próximo sync)
-            conn.execute("ALTER TABLE transactions ADD COLUMN transfer_pair TEXT")
+        if version in (2, 3):
+            # Migrações sem perda de dados, em sequência
+            if version == 2:
+                # 2 -> 3: pares de transferência entre suas contas (preenchidos no próximo sync)
+                conn.execute("ALTER TABLE transactions ADD COLUMN transfer_pair TEXT")
+            # 3 -> 4: regras de categoria suas (rules.py)
+            conn.execute("ALTER TABLE transactions ADD COLUMN user_category TEXT")
+            for stmt in SCHEMA:  # cria o que faltar (CREATE ... IF NOT EXISTS)
+                conn.execute(stmt)
         else:
             # Versões antigas (0: usuário único; 1: multiusuário com tabela users).
             # Os dados são só um cache da Pluggy: recria e o sync baixa tudo de novo.

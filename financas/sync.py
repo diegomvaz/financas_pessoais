@@ -19,7 +19,7 @@ from datetime import date, timedelta
 import requests
 from dotenv import load_dotenv
 
-from . import db, transfers
+from . import db, rules, transfers
 from .pluggy import PluggyClient
 from .profiles import Profile, enabled_profiles
 
@@ -78,6 +78,7 @@ def sync_item(conn: sqlite3.Connection, pluggy: PluggyClient, profile: Profile, 
         summary["new"] = conn.execute(count_sql, (item_id,)).fetchone()[0] - before
     # Contas novas podem completar pares de transferência com as já existentes
     transfers.match_transfers(conn, profile.id)
+    rules.apply_rules(conn, profile.id)  # transações novas recebem as suas categorias
     return summary
 
 

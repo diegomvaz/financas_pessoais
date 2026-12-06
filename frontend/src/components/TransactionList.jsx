@@ -13,6 +13,11 @@ const OUTSIDE = {
   investment: { label: 'investimento', hint: 'Aplicação ou resgate: o dinheiro muda de lugar, então não é receita nem despesa' },
 }
 
+// Categoria dada por uma regra sua (financas/rules.py) em vez da Pluggy
+const ruleHint = (t) => (t.category !== t.pluggy_category
+  ? `Categoria por regra sua (Pluggy: ${categoryPt(t.pluggy_category) ?? 'sem categoria'})`
+  : undefined)
+
 function Amount({ t, className }) {
   // `flow`: positivo entrou, negativo saiu (do ponto de vista do seu bolso)
   return (
@@ -121,7 +126,7 @@ export default function TransactionList({ transactions }) {
                       <Tags t={t} />
                     </div>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{categoryPt(t.category)}</TableCell>
+                  <TableCell className="text-muted-foreground" title={ruleHint(t)}>{categoryPt(t.category)}</TableCell>
                   <TableCell className="max-w-40 truncate text-muted-foreground">{t.account_name}</TableCell>
                   <TableCell className="text-right"><Amount t={t} /></TableCell>
                 </TableRow>
