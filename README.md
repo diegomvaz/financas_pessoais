@@ -1,24 +1,26 @@
 # Finanças pessoais
 
 App web para acompanhar as finanças de todos os bancos num lugar só, usando o
-Open Finance através da [Pluggy](https://pluggy.ai) — em especial o
+Open Finance através da [Pluggy](https://pluggy.ai), em especial o
 [Meu Pluggy](https://meu.pluggy.ai), gratuito para uso pessoal.
 
-Cada pessoa cria uma conta no app e cadastra **as próprias credenciais da Pluggy**;
-o app sincroniza contas e transações e mostra um painel com saldos, receitas,
-despesas e gastos por categoria. Há também uma **conta de demonstração**, sem
-login, com dados fictícios do sandbox da Pluggy.
+O app tem dois **perfis**, cada um com credenciais Pluggy próprias vindas de variáveis de ambiente:
+
+| Perfil | Variáveis | Onde existe | Acesso |
+|---|---|---|---|
+| **Minha conta** (`pessoal`) | `PLUGGY_*` | só em desenvolvimento | adiciona e remove conexões, sincroniza |
+| **Demonstração** (`demo`) | `DEMO_*` | desenvolvimento e produção | somente leitura, dados fictícios do sandbox |
+
+Não há cadastro nem login. Em produção, o site abre direto na demonstração e as
+variáveis `PLUGGY_*` nem chegam aos containers.
 
 ## Funcionalidades
 
-- Cadastro e login com email e senha (ou cadastro desativado, para uso privado)
-- Demonstração pública e somente leitura (`/#demo` abre direto)
-- Credenciais Pluggy por usuário, validadas na Pluggy e guardadas criptografadas
-- Conexões bancárias adicionadas pelo Item ID ou pelo widget Pluggy Connect
-- Sincronização automática (padrão: a cada 6h) e sob demanda
 - Painel: saldo em contas, receitas e despesas do mês, evolução de 6 meses,
   despesas por categoria, contas e transações
-- Exclusão da própria conta com todos os dados (LGPD)
+- Conexões bancárias pelo Item ID, pelo widget Pluggy Connect ou pela lista em `PLUGGY_ITEM_IDS`
+- Sincronização automática (padrão: a cada 6h) e sob demanda
+- Seletor de perfil quando os dois estão configurados
 
 ## Stack
 
@@ -38,10 +40,10 @@ Pré-requisitos: Python 3.12+ e Node.js 20.19+ (recomendado o LTS mais recente).
 # 1. Backend
 py -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
-copy .env.example .env        # preencha SECRET_KEY, ENCRYPTION_KEY e, se quiser, DEMO_*
+copy .env.example .env        # preencha PLUGGY_* (sua conta) e/ou DEMO_*
 .venv\Scripts\python -m flask --app financas.api run --port 5000 --debug
 
-# 2. Sync (outro terminal) — uma rodada; use --loop para repetir
+# 2. Sync (outro terminal): uma rodada; use --loop para repetir
 .venv\Scripts\python -m financas.sync
 
 # 3. Frontend (outro terminal)
@@ -49,6 +51,9 @@ cd frontend
 npm install
 npm run dev                   # http://localhost:5173 (repassa /api para a porta 5000)
 ```
+
+Seus dados pessoais ficam só em `data/financas.db`, no seu computador (a pasta
+está no `.gitignore`).
 
 Testes do backend (a Pluggy é simulada, nada sai para a internet):
 
@@ -62,25 +67,25 @@ Lint do frontend: `cd frontend && npx eslint src`.
 
 ```
 financas/            backend (pacote Python)
-  api.py             rotas Flask: autenticação, configurações, conexões, painel
+  api.py             rotas Flask: perfis, conexões, painel
+  profiles.py        perfis "pessoal" e "demo" (credenciais do ambiente)
   sync.py            sincronização com a Pluggy (CLI e funções usadas pela API)
-  reports.py         consultas do painel (sempre filtradas por usuário)
+  reports.py         consultas do painel (sempre filtradas por perfil)
   db.py              schema SQLite, migração e gravação
   pluggy.py          cliente da API da Pluggy
-  crypto.py          criptografia das credenciais dos usuários
 frontend/            React (Vite) + nginx
-  src/pages/         Login, Painel, Configurações
+  src/pages/         Painel e Conexões
   src/components/    gráficos
-  nginx/             configuração do nginx (proxy /api, limite de tentativas)
+  nginx/             configuração do nginx (proxy /api)
 tests/               testes da API (pytest)
 docs/                documentação
 Dockerfile           imagem dos serviços api e sync
-docker-compose.yml   stack de produção (Coolify)
+docker-compose.yml   stack de produção (Coolify), só com a demonstração
 ```
 
 ## Documentação
 
-- [Arquitetura](docs/arquitetura.md): componentes, modelo de dados, sincronização, segurança e decisões
+- [Arquitetura](docs/arquitetura.md): componentes, perfis, modelo de dados, sincronização e regras do painel
 - [Configuração](docs/configuracao.md): todas as variáveis de ambiente
 - [Deploy no Coolify](docs/deploy.md): passo a passo, atualização e backup
-- [Guia do usuário](docs/guia-do-usuario.md): como criar conta e conectar a Pluggy
+- [Guia de uso](docs/guia-do-usuario.md): conectar seus bancos e ler o painel

@@ -12,21 +12,12 @@ DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "financas.db
 def db_path() -> Path:
     return Path(os.getenv("DB_PATH") or DEFAULT_DB_PATH)
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = [
-    """CREATE TABLE IF NOT EXISTS users (
-        id                    INTEGER PRIMARY KEY,
-        email                 TEXT NOT NULL UNIQUE,
-        password_hash         TEXT,                  -- NULL no usuário demo
-        is_demo               INTEGER NOT NULL DEFAULT 0,
-        pluggy_client_id      TEXT,                  -- criptografado
-        pluggy_client_secret  TEXT,                  -- criptografado
-        created_at            TEXT NOT NULL
-    )""",
     """CREATE TABLE IF NOT EXISTS items (
         id              TEXT PRIMARY KEY,           -- ID da conexão na Pluggy
-        user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        profile         TEXT NOT NULL,              -- perfil dono: 'pessoal' ou 'demo'
         connector_name  TEXT,                       -- nome do banco
         status          TEXT,                       -- UPDATED, LOGIN_ERROR, OUTDATED...
         updated_at      TEXT,                       -- última atualização na Pluggy
@@ -59,7 +50,7 @@ SCHEMA = [
         raw             TEXT NOT NULL,              -- JSON completo da Pluggy
         synced_at       TEXT NOT NULL
     )""",
-    "CREATE INDEX IF NOT EXISTS idx_items_user ON items(user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_items_profile ON items(profile)",
     "CREATE INDEX IF NOT EXISTS idx_accounts_item ON accounts(item_id)",
     "CREATE INDEX IF NOT EXISTS idx_tx_account_date ON transactions(account_id, date)",
 ]
@@ -97,11 +88,10 @@ def migrate(conn: sqlite3.Connection) -> None:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version >= SCHEMA_VERSION:
             return
-        if version == 0:
-            # Schema antigo (usuário único, sem tabela users): os dados são só um
-            # cache da Pluggy, então recria e o sync baixa tudo de novo.
-            for table in ("transactions", "accounts", "items"):
-                conn.execute(f"DROP TABLE IF EXISTS {table}")
+        # Versões anteriores (0: usuário único; 1: multiusuário com tabela users).
+        # Os dados são só um cache da Pluggy: recria e o sync baixa tudo de novo.
+        for table in ("transactions", "accounts", "items", "users"):
+            conn.execute(f"DROP TABLE IF EXISTS {table}")
         for stmt in SCHEMA:
             conn.execute(stmt)
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
@@ -109,15 +99,15 @@ def migrate(conn: sqlite3.Connection) -> None:
 
 # --- gravação de dados da Pluggy -------------------------------------------------
 
-def upsert_item(conn: sqlite3.Connection, user_id: int, item: dict) -> None:
+def upsert_item(conn: sqlite3.Connection, profile: str, item: dict) -> None:
     conn.execute(
-        """INSERT INTO items (id, user_id, connector_name, status, updated_at, synced_at, sync_error, created_at)
+        """INSERT INTO items (id, profile, connector_name, status, updated_at, synced_at, sync_error, created_at)
            VALUES (?, ?, ?, ?, ?, ?, NULL, ?)
            ON CONFLICT(id) DO UPDATE SET
              connector_name=excluded.connector_name, status=excluded.status,
              updated_at=excluded.updated_at, synced_at=excluded.synced_at, sync_error=NULL
-           WHERE items.user_id = excluded.user_id""",
-        (item["id"], user_id, (item.get("connector") or {}).get("name"), item.get("status"),
+           WHERE items.profile = excluded.profile""",
+        (item["id"], profile, (item.get("connector") or {}).get("name"), item.get("status"),
          item.get("updatedAt"), now(), now()),
     )
 

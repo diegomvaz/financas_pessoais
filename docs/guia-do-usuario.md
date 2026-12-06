@@ -1,47 +1,40 @@
-# Guia do usuário
+# Guia de uso
 
-Este app junta as contas de todos os seus bancos num painel só. Ele não acessa seus
+O app junta as contas de todos os seus bancos num painel só. Ele não acessa seus
 bancos diretamente: quem faz a conexão via Open Finance é a **Pluggy**, e o app lê
-os dados da sua conta Pluggy usando as credenciais que você cadastrar.
+os dados da sua conta Pluggy.
 
-## Só quero ver como funciona
+## Configurando sua conta (desenvolvimento)
 
-Na tela de login, clique em **Ver demonstração**. Os dados são fictícios, vindos do
-banco de testes da Pluggy, e não é possível alterar nada.
+1. Crie uma conta gratuita no [Meu Pluggy](https://meu.pluggy.ai) e conecte seus bancos.
+2. No [dashboard da Pluggy](https://dashboard.pluggy.ai), copie o **Client ID** e o
+   **Client Secret** da sua aplicação e os IDs das conexões. O
+   [guia da API do Meu Pluggy](https://meu.pluggy.ai/api-guide) explica como tornar
+   as conexões do Meu Pluggy disponíveis na API.
+3. No `.env` da raiz do projeto, preencha:
+   ```
+   PLUGGY_CLIENT_ID=...
+   PLUGGY_CLIENT_SECRET=...
+   PLUGGY_ITEM_IDS=id-da-conexao-1,id-da-conexao-2
+   ```
+4. Reinicie o backend e rode o sync (`.venv\Scripts\python -m financas.sync`).
+5. No app, escolha o perfil **Minha conta** no canto superior direito.
 
-## Usando com os seus bancos
+## Gerenciando conexões
 
-### 1. Crie sua conta no app
+Na tela **Conexões** (perfil Minha conta):
 
-Na tela inicial, abra **Criar conta** e informe um email e uma senha de pelo menos
-8 caracteres.
+- **Adicionar pelo Item ID**: cole o ID (formato `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`)
+  e clique em **Adicionar**. Contas e transações são baixadas na hora.
+- **Pelo widget**: **Conectar um banco pelo widget da Pluggy** cria uma conexão nova
+  na sua aplicação Pluggy e a adiciona aqui.
+- **Sincronizar agora**: atualiza tudo sem esperar o sync automático.
+- **remover**: apaga do app as contas e transações da conexão; nada é apagado na
+  Pluggy. Se o ID estiver em `PLUGGY_ITEM_IDS`, ele volta na próxima sincronização.
+  Para tirar de vez, apague-o do `.env` também.
 
-### 2. Conecte seus bancos no Meu Pluggy
-
-1. Crie uma conta gratuita no [Meu Pluggy](https://meu.pluggy.ai).
-2. Conecte por lá os bancos que quiser acompanhar.
-
-### 3. Copie suas credenciais da Pluggy
-
-No [dashboard da Pluggy](https://dashboard.pluggy.ai), copie o **Client ID** e o
-**Client Secret** da sua aplicação.
-
-### 4. Cadastre as credenciais no app
-
-Em **Configurações → Credenciais da Pluggy**, cole os dois valores e clique em
-**Salvar**. O app confere na Pluggy se as credenciais funcionam antes de guardá-las,
-e elas ficam criptografadas.
-
-### 5. Adicione suas conexões
-
-Em **Configurações → Conexões bancárias**:
-
-- **Pelo Item ID**: cole o ID da conexão (formato `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`)
-  e clique em **Adicionar**; ou
-- **Pelo widget**: clique em **Conectar um banco pelo widget da Pluggy** e siga os passos.
-
-Ao adicionar, o app já baixa contas e transações. Depois, elas são atualizadas
-automaticamente algumas vezes por dia. Para atualizar na hora, use **Sincronizar agora**.
+Os IDs adicionados pela tela ficam salvos no banco local. Copie-os para
+`PLUGGY_ITEM_IDS` se quiser que eles voltem num banco novo.
 
 ## Entendendo o painel
 
@@ -58,10 +51,7 @@ automaticamente algumas vezes por dia. Para atualizar na hora, use **Sincronizar
 aparece como despesa. Se o pagamento da fatura também contasse, o mesmo gasto
 entraria duas vezes. Na lista de transações, esses pagamentos aparecem em cinza.
 
-## Seus dados
+## Demonstração
 
-- **Remover uma conexão**: em Configurações → Conexões bancárias → **remover**. Isso
-  apaga do app as contas e transações dessa conexão, mas nada é apagado na Pluggy.
-- **Remover as credenciais**: em Configurações → Credenciais da Pluggy → **Remover**.
-- **Excluir sua conta**: em Configurações → **Excluir minha conta**. Apaga sua conta,
-  as credenciais e todos os dados sincronizados. Não pode ser desfeito.
+O perfil **Demonstração** mostra dados fictícios do banco de testes da Pluggy. É o
+único perfil disponível no site publicado, e é somente leitura.

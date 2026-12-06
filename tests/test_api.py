@@ -8,24 +8,23 @@ from pathlib import Path
 
 import pytest
 import requests
-from cryptography.fernet import Fernet
+
+DEMO_ITEM = "00000000-0000-0000-0000-00000000dead"
+PERSONAL_ITEM = "aaaaaaaa-0000-0000-0000-000000000001"
+OTHER_ITEM = "bbbbbbbb-0000-0000-0000-000000000002"
 
 _tmp = tempfile.mkdtemp()
 os.environ.update(
-    SECRET_KEY="test-secret",
-    ENCRYPTION_KEY=Fernet.generate_key().decode(),
     DB_PATH=str(Path(_tmp) / "test.db"),
     DEMO_CLIENT_ID="demo-id",
     DEMO_CLIENT_SECRET="demo-secret",
-    DEMO_ITEM_IDS="00000000-0000-0000-0000-00000000dead",
-    SESSION_COOKIE_SECURE="false",
-    ALLOW_SIGNUP="true",
+    DEMO_ITEM_IDS=DEMO_ITEM,
+    PLUGGY_CLIENT_ID="me-id",
+    PLUGGY_CLIENT_SECRET="me-secret",
+    PLUGGY_ITEM_IDS=PERSONAL_ITEM,
 )
 
-from financas import api, crypto, db, sync  # noqa: E402
-
-ITEM_A = "aaaaaaaa-0000-0000-0000-000000000001"
-ITEM_B = "bbbbbbbb-0000-0000-0000-000000000002"
+from financas import api, sync  # noqa: E402
 
 
 def http_error(status: int) -> requests.HTTPError:
@@ -36,13 +35,12 @@ def http_error(status: int) -> requests.HTTPError:
 
 
 class FakePluggy:
-    """Imita a Pluggy: cada item tem uma conta com 3 transações em 2026-11."""
+    """Imita a Pluggy: cada item tem uma conta com 4 transações em 2026-11."""
 
-    known_items = {ITEM_A: "Banco A", ITEM_B: "Banco B", "00000000-0000-0000-0000-00000000dead": "Pluggy Bank"}
+    known_items = {DEMO_ITEM: "Pluggy Bank", PERSONAL_ITEM: "Meu Banco", OTHER_ITEM: "Outro Banco"}
 
     def __init__(self, client_id, client_secret):
-        if client_secret == "bad":
-            raise http_error(401)
+        self.client_id = client_id
 
     def create_connect_token(self):
         return "connect-token"
@@ -70,8 +68,13 @@ class FakePluggy:
 
 @pytest.fixture(autouse=True)
 def fake_pluggy(monkeypatch):
-    monkeypatch.setattr(api, "PluggyClient", FakePluggy)
     monkeypatch.setattr(sync, "PluggyClient", FakePluggy)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def synced():
+    sync.PluggyClient = FakePluggy
+    sync.sync_all()
 
 
 @pytest.fixture
@@ -79,146 +82,96 @@ def client():
     return api.app.test_client()
 
 
-_counter = iter(range(10_000))
+def get(client, path, profile):
+    return client.get(path, headers={"X-Profile": profile})
 
 
-def signup(client, password="senha-forte-1"):
-    email = f"user{next(_counter)}@teste.com"
-    r = client.post("/api/auth/signup", json={"email": email, "password": password})
-    assert r.status_code == 201, r.json
-    return email
+def post(client, path, profile, payload=None):
+    return client.post(path, json=payload or {}, headers={"X-Profile": profile})
 
 
-def with_credentials(client):
-    assert client.put("/api/settings/pluggy", json={"clientId": "cid", "clientSecret": "sec"}).status_code == 200
+def delete(client, path, profile):
+    return client.delete(path, json={}, headers={"X-Profile": profile})
 
 
-# --- autenticação ------------------------------------------------------------------
+# --- perfis ------------------------------------------------------------------------
 
-def test_config(client):
-    assert client.get("/api/config").json == {"signupEnabled": True, "demoEnabled": True}
-
-
-def test_signup_login_logout(client):
-    email = signup(client)
-    assert client.get("/api/me").json["email"] == email
-    assert client.post("/api/auth/logout", json={}).status_code == 200
-    assert client.get("/api/me").status_code == 401
-    assert client.post("/api/auth/login", json={"email": email, "password": "errada!!"}).status_code == 401
-    assert client.post("/api/auth/login", json={"email": email.upper(), "password": "senha-forte-1"}).status_code == 200
+def test_config_lists_configured_profiles(client):
+    ids = [p["id"] for p in client.get("/api/config").json["profiles"]]
+    assert ids == ["pessoal", "demo"]
 
 
-def test_signup_validation(client):
-    assert client.post("/api/auth/signup", json={"email": "x@y.com", "password": "curta"}).status_code == 400
-    assert client.post("/api/auth/signup", json={"email": "invalido", "password": "senha-forte-1"}).status_code == 400
-    email = signup(client)
-    other = api.app.test_client()
-    assert other.post("/api/auth/signup", json={"email": email, "password": "senha-forte-1"}).status_code == 409
+def test_unconfigured_profile_disappears(client, monkeypatch):
+    monkeypatch.delenv("PLUGGY_CLIENT_SECRET")
+    assert [p["id"] for p in client.get("/api/config").json["profiles"]] == ["demo"]
+    assert get(client, "/api/dashboard", "pessoal").status_code == 404
+
+
+def test_profile_header_required(client):
+    assert client.get("/api/dashboard").status_code == 404
+    assert get(client, "/api/dashboard", "inexistente").status_code == 404
 
 
 def test_writes_require_json(client):
-    r = client.post("/api/auth/login", data={"email": "a@b.com", "password": "x"})
+    r = client.post("/api/sync", data={"x": "1"}, headers={"X-Profile": "pessoal"})
     assert r.status_code == 415
-
-
-def test_protected_routes_require_login(client):
-    for path in ("/api/me", "/api/items", "/api/dashboard", "/api/transactions"):
-        assert client.get(path).status_code == 401
 
 
 # --- demo ----------------------------------------------------------------------------
 
 def test_demo_is_read_only(client):
-    r = client.post("/api/auth/demo", json={})
-    assert r.status_code == 200 and r.json["isDemo"] is True
-    assert client.put("/api/settings/pluggy", json={"clientId": "a", "clientSecret": "b"}).status_code == 403
-    assert client.post("/api/connect-token", json={}).status_code == 403
-    assert client.post("/api/items", json={"itemId": ITEM_A}).status_code == 403
-    assert client.post("/api/sync", json={}).status_code == 403
-    assert client.delete("/api/me", json={"password": ""}).status_code == 403
-    # a demo não pode ser acessada por senha
-    assert client.post("/api/auth/login", json={"email": "demo", "password": ""}).status_code == 401
+    assert post(client, "/api/items", "demo", {"itemId": OTHER_ITEM}).status_code == 403
+    assert delete(client, f"/api/items/{DEMO_ITEM}", "demo").status_code == 403
+    assert post(client, "/api/sync", "demo").status_code == 403
+    assert post(client, "/api/connect-token", "demo").status_code == 403
 
 
-def test_demo_shows_synced_data(client):
-    sync.sync_all()  # sincroniza o item demo com a Pluggy simulada
-    client.post("/api/auth/demo", json={})
-    data = client.get("/api/dashboard").json
+def test_demo_shows_its_data(client):
+    data = get(client, "/api/dashboard", "demo").json
     assert data["month"] == "2026-11"
-    assert data["summary"]["income"] == 5000.0
+    assert data["accounts"][0]["connector_name"] == "Pluggy Bank"
 
 
-# --- credenciais Pluggy ------------------------------------------------------------
+# --- conta pessoal -----------------------------------------------------------------
 
-def test_credentials_are_validated_and_encrypted(client):
-    signup(client)
-    bad = client.put("/api/settings/pluggy", json={"clientId": "cid", "clientSecret": "bad"})
-    assert bad.status_code == 400
-    with_credentials(client)
-    assert client.get("/api/me").json["hasPluggyCredentials"] is True
-
-    conn = db.connect()
-    row = conn.execute("SELECT pluggy_client_id, pluggy_client_secret FROM users "
-                       "WHERE pluggy_client_secret IS NOT NULL ORDER BY id DESC").fetchone()
-    conn.close()
-    assert row["pluggy_client_secret"] != "sec"  # não fica em texto puro
-    assert crypto.decrypt(row["pluggy_client_secret"]) == "sec"
+def test_dashboard_totals(client):
+    s = get(client, "/api/dashboard?month=2026-11", "pessoal").json["summary"]
+    assert s["income"] == 5000.0
+    assert s["expenses"] == 350.0  # pagamento de fatura excluído; o sinal decide
+    assert [c["category"] for c in s["categories"]] == ["Groceries"]
+    assert len(get(client, "/api/transactions?month=2026-11", "pessoal").json["transactions"]) == 4
 
 
-def test_items_require_credentials(client):
-    signup(client)
-    assert client.post("/api/items", json={"itemId": ITEM_A}).status_code == 409
+def test_profiles_are_isolated(client):
+    personal = [i["id"] for i in get(client, "/api/items", "pessoal").json["items"]]
+    demo = [i["id"] for i in get(client, "/api/items", "demo").json["items"]]
+    assert personal == [PERSONAL_ITEM] and demo == [DEMO_ITEM]
+    names = {a["connector_name"] for a in get(client, "/api/dashboard", "demo").json["accounts"]}
+    assert names == {"Pluggy Bank"}
+    # a conta pessoal não pode pegar nem apagar a conexão da demo
+    assert post(client, "/api/items", "pessoal", {"itemId": DEMO_ITEM}).status_code == 409
+    assert delete(client, f"/api/items/{DEMO_ITEM}", "pessoal").status_code == 404
 
 
-# --- dados e isolamento entre usuários ---------------------------------------------
-
-def test_add_item_dashboard_and_isolation(client):
-    signup(client)
-    with_credentials(client)
-    r = client.post("/api/items", json={"itemId": ITEM_A})
+def test_add_and_remove_item(client):
+    r = post(client, "/api/items", "pessoal", {"itemId": OTHER_ITEM})
     assert r.status_code == 201, r.json
-
-    dash = client.get("/api/dashboard?month=2026-11").json
-    assert dash["summary"]["income"] == 5000.0
-    assert dash["summary"]["expenses"] == 350.0  # pagamento de fatura excluído; sinal decide
-    assert [c["category"] for c in dash["summary"]["categories"]] == ["Groceries"]
-    assert len(client.get("/api/transactions?month=2026-11").json["transactions"]) == 4
-
-    # outro usuário não vê nem mexe nos dados do primeiro
-    other = api.app.test_client()
-    signup(other)
-    with_credentials(other)
-    assert other.get("/api/dashboard?month=2026-11").json["summary"]["income"] == 0
-    assert other.get("/api/transactions?month=2026-11").json["transactions"] == []
-    assert other.get("/api/items").json["items"] == []
-    assert other.post("/api/items", json={"itemId": ITEM_A}).status_code == 409
-    assert other.delete(f"/api/items/{ITEM_A}", json={}).status_code == 404
-    assert client.get("/api/items").json["items"][0]["id"] == ITEM_A
+    assert OTHER_ITEM in [i["id"] for i in get(client, "/api/items", "pessoal").json["items"]]
+    assert delete(client, f"/api/items/{OTHER_ITEM}", "pessoal").status_code == 200
+    assert OTHER_ITEM not in [i["id"] for i in get(client, "/api/items", "pessoal").json["items"]]
 
 
-def test_unknown_item(client):
-    signup(client)
-    with_credentials(client)
-    r = client.post("/api/items", json={"itemId": "cccccccc-0000-0000-0000-000000000003"})
+def test_invalid_items(client):
+    assert post(client, "/api/items", "pessoal", {"itemId": "nao-e-uuid"}).status_code == 400
+    r = post(client, "/api/items", "pessoal", {"itemId": "cccccccc-0000-0000-0000-000000000003"})
     assert r.status_code == 404
-    assert client.post("/api/items", json={"itemId": "nao-e-uuid"}).status_code == 400
 
 
-def test_delete_account_removes_everything(client):
-    signup(client)
-    with_credentials(client)
-    assert client.post("/api/items", json={"itemId": ITEM_B}).status_code == 201
-    assert client.delete("/api/me", json={"password": "errada!!"}).status_code == 401
-    assert client.delete("/api/me", json={"password": "senha-forte-1"}).status_code == 200
-
-    conn = db.connect()
-    assert conn.execute("SELECT COUNT(*) FROM items WHERE id = ?", (ITEM_B,)).fetchone()[0] == 0
-    assert conn.execute("SELECT COUNT(*) FROM accounts WHERE item_id = ?", (ITEM_B,)).fetchone()[0] == 0
-    assert conn.execute("SELECT COUNT(*) FROM transactions WHERE account_id = ?",
-                        (f"acc-{ITEM_B}",)).fetchone()[0] == 0
-    conn.close()
+def test_connect_token_and_sync(client):
+    assert post(client, "/api/connect-token", "pessoal").json == {"accessToken": "connect-token"}
+    results = post(client, "/api/sync", "pessoal").json["results"]
+    assert results[0]["item"] == PERSONAL_ITEM
 
 
 def test_invalid_month(client):
-    signup(client)
-    assert client.get("/api/dashboard?month=2026-13").status_code == 400
+    assert get(client, "/api/dashboard?month=2026-13", "pessoal").status_code == 400

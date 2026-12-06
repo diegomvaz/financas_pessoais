@@ -138,12 +138,4 @@ tr.internal td { color: var(--text-secondary); }
 .bar { height: 14px; background: var(--series-2); border-radius: 0 4px 4px 0; min-width: 2px; }
 .bar-value { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 0.85rem; }
 
-/* Login */
-.auth { min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; }
-.auth .card { width: min(420px, 100%); }
-.tabs { display: flex; gap: 0.25rem; margin: 1rem 0; }
-.tabs button { flex: 1; }
-.tabs button.active { background: var(--surface-0); font-weight: 600; }
-.divider { text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin: 0.4rem 0; }
-
 ol.steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }

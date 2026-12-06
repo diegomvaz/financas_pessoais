@@ -6,7 +6,7 @@ import { categoryPt, dateShort, money, monthLong, monthShort } from '../format'
 
 const ACCOUNT_TYPE = { BANK: 'Conta', CREDIT: 'Cartão de crédito', INVESTMENT: 'Investimento', LOAN: 'Empréstimo' }
 
-export default function Dashboard({ user, goToSettings }) {
+export default function Dashboard({ profile, goToSettings }) {
   const [month, setMonth] = useState(null)
   const [data, setData] = useState(null)
   const [txs, setTxs] = useState([])
@@ -32,11 +32,11 @@ export default function Dashboard({ user, goToSettings }) {
       <div className="card stack">
         <h2>Nenhuma conta conectada ainda</h2>
         <p className="muted">
-          {user.isDemo
+          {profile.readOnly
             ? 'A demonstração ainda não foi sincronizada. Tente de novo em alguns minutos.'
-            : 'Cadastre suas credenciais da Pluggy e conecte um banco para ver seus dados aqui.'}
+            : 'Adicione uma conexão bancária para ver seus dados aqui.'}
         </p>
-        {!user.isDemo && <div><button className="primary" onClick={goToSettings}>Ir para Configurações</button></div>}
+        {!profile.readOnly && <div><button className="primary" onClick={goToSettings}>Ir para Conexões</button></div>}
       </div>
     )
   }

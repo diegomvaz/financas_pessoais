@@ -1,16 +1,5 @@
 # Processado pelo entrypoint do nginx (envsubst) na inicialização do container.
 
-# IP real do visitante: o Coolify (Traefik) fica na frente e envia X-Forwarded-For.
-# Só confia no cabeçalho vindo de redes privadas (os proxies do Docker).
-set_real_ip_from 10.0.0.0/8;
-set_real_ip_from 172.16.0.0/12;
-set_real_ip_from 192.168.0.0/16;
-real_ip_header    X-Forwarded-For;
-real_ip_recursive on;
-
-# Limite de tentativas de login/cadastro por IP (contra força bruta)
-limit_req_zone $binary_remote_addr zone=auth:10m rate=10r/m;
-
 server {
     listen 80;
     server_name _;
@@ -25,17 +14,6 @@ server {
     location = /healthz {
         access_log off;
         return 200 "ok\n";
-    }
-
-    location /api/auth/ {
-        limit_req zone=auth burst=10 nodelay;
-        limit_req_status 429;
-        proxy_pass         http://${API_UPSTREAM};
-        proxy_set_header   Host              $host;
-        proxy_set_header   X-Real-IP         $remote_addr;
-        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto $scheme;
-        proxy_read_timeout 120s;
     }
 
     location /api/ {

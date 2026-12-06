@@ -12,7 +12,7 @@
 │              ┌─────────────────┐                        │
 │              │ web (nginx)     │  React compilado       │
 │              │ porta 80        │  /api/* → api:5000     │
-│              └────────┬────────┘  limite de login/IP    │
+│              └────────┬────────┘                        │
 │                       ▼                                 │
 │              ┌─────────────────┐        ┌────────────┐  │
 │              │ api (gunicorn)  │        │ sync       │  │
@@ -26,39 +26,59 @@
                  api e sync ──► api.pluggy.ai
 ```
 
-- **web**: único serviço com domínio público. Serve o frontend e repassa `/api/`
-  para o backend. Limita `/api/auth/` a 10 requisições por minuto por IP (com
-  rajada de 10), usando o IP real enviado pelo Traefik em `X-Forwarded-For`.
+- **web**: único serviço com domínio público. Serve o frontend e repassa `/api/` para o backend.
 - **api**: Flask com 2 workers gunicorn. Ao subir, cria ou migra o banco e
-  garante o usuário demo.
-- **sync**: a cada `SYNC_INTERVAL_SECONDS`, sincroniza todos os usuários que têm
-  credenciais e conexões. A falha de um usuário não interrompe os outros.
+  registra as conexões listadas nas variáveis `*_ITEM_IDS`.
+- **sync**: a cada `SYNC_INTERVAL_SECONDS`, sincroniza todos os perfis configurados.
+  A falha de um perfil não interrompe o outro.
+
+Em desenvolvimento, o mesmo backend roda com `flask run` e o frontend com `npm run dev`.
+
+## Perfis
+
+Não há usuários nem login. O app tem dois perfis fixos, definidos em `financas/profiles.py`:
+
+| Perfil | Credenciais | Somente leitura |
+|---|---|---|
+| `pessoal` (Minha conta) | `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS` | não |
+| `demo` (Demonstração) | `DEMO_CLIENT_ID`, `DEMO_CLIENT_SECRET`, `DEMO_ITEM_IDS` | sim |
+
+- Um perfil só existe se o Client ID e o Client Secret dele estiverem definidos.
+  `GET /api/config` lista os perfis ativos.
+- O frontend envia o perfil escolhido no cabeçalho `X-Profile`. Um perfil
+  inexistente ou não configurado responde 404.
+- Escritas (adicionar ou remover conexão, sincronizar, abrir o widget) respondem 403 na demo.
+- **Por que a conta pessoal não aparece em produção:** o `docker-compose.yml` só
+  repassa `DEMO_*` aos containers. Mesmo que `PLUGGY_*` seja cadastrada no Coolify
+  por engano, ela não chega ao app, e o perfil pessoal não existe lá.
+  Como não há login, isso é o que protege seus dados. **Não adicione `PLUGGY_*` ao compose.**
+
+### Por que não há login por pessoa
+
+A Pluggy não oferece login de terceiros (OAuth) para identificar pessoas, e a
+listagem de conexões (`GET /v2/items`) não é liberada para contas Meu Pluggy
+(responde 403 `LIST_ITEMS_FEATURE_NOT_ENABLED`). Atender outras pessoas exigiria
+que cada uma trouxesse as próprias credenciais, ou um plano empresarial da Pluggy
+usando o widget. A decisão foi manter o app só com a conta pessoal (local) e a
+demonstração (pública).
 
 ## Modelo de dados
 
 ```
-users 1───n items 1───n accounts 1───n transactions
+items 1───n accounts 1───n transactions
 ```
 
 | Tabela | Conteúdo |
 |---|---|
-| `users` | email, hash da senha (scrypt), `is_demo`, credenciais Pluggy **criptografadas** |
-| `items` | uma conexão bancária na Pluggy (`id` = Item ID), dona = `user_id`, status e erro do último sync |
+| `items` | uma conexão bancária na Pluggy (`id` = Item ID), o perfil dono (`profile`), status e erro do último sync |
 | `accounts` | contas do item: tipo (`BANK`, `CREDIT`...), nome, saldo |
 | `transactions` | data, descrição, valor, categoria, status e o JSON completo da Pluggy (`raw`) |
 
-As exclusões são em cascata: apagar um usuário apaga conexões, contas e
-transações. A versão do schema fica em `PRAGMA user_version`. A migração da
-versão 0 (app de usuário único) para a 1 recria as tabelas de dados, que são
-só um cache da Pluggy e voltam no próximo sync.
-
-## Usuário demo
-
-- Criado automaticamente quando `DEMO_CLIENT_ID` e `DEMO_CLIENT_SECRET` estão definidos.
-- Suas conexões vêm de `DEMO_ITEM_IDS`; as credenciais são lidas do ambiente,
-  nunca do banco.
-- Entra sem senha (`POST /api/auth/demo`) e não pode entrar por senha.
-- É **somente leitura**: as rotas de escrita respondem 403 para ele.
+- Cada item pertence a um só perfil. Um Item ID que já está em outro perfil é recusado (409).
+- As exclusões são em cascata: remover um item apaga suas contas e transações.
+- A versão do schema fica em `PRAGMA user_version` (atual: 2). As migrações
+  recriam as tabelas, porque os dados são só um cache da Pluggy e voltam no
+  próximo sync.
 
 ## Sincronização
 
@@ -71,6 +91,8 @@ antigo responde 410 para aplicações criadas a partir de junho de 2026.
 - As gravações usam upsert pelo `id` da Pluggy, então rodar várias vezes não duplica nada.
 - As chamadas à Pluggy acontecem fora da transação do SQLite, para não segurar o
   lock de escrita enquanto espera a rede.
+- As conexões feitas no Meu Pluggy são atualizadas pela própria Pluggy a cada 24h;
+  o sync do app só lê o que já está lá.
 
 **Limitação conhecida:** uma transação que some na Pluggy (por exemplo, uma
 pendente cancelada) continua no banco local.
@@ -79,7 +101,8 @@ pendente cancelada) continua no banco local.
 
 - **Entrada × saída pelo sinal do valor**: positivo entrou, negativo saiu. O campo
   `type` da Pluggy não serve para isso, porque no cartão de crédito as compras
-  chegam com `type = CREDIT` e valor negativo.
+  chegam com `type = CREDIT` e valor negativo. *Validado só com o sandbox;
+  confirme com dados reais.*
 - **Pagamento de fatura não é despesa**: a categoria `Credit card payment` fica
   fora dos totais e das categorias, porque os gastos já aparecem um a um no
   cartão. Na lista de transações, essas linhas aparecem esmaecidas. A lista de
@@ -92,25 +115,10 @@ pendente cancelada) continua no banco local.
 
 ## Segurança
 
-| Ameaça | Proteção |
+| Ponto | Como é tratado |
 |---|---|
-| Senhas vazadas do banco | hash scrypt (werkzeug); a senha nunca é guardada |
-| Credenciais Pluggy vazadas do banco | criptografia Fernet com `ENCRYPTION_KEY`, que fica fora do banco |
-| Um usuário ver dados de outro | toda consulta filtra por `items.user_id`; um Item ID que já pertence a outro usuário é recusado (409); testado em `tests/test_api.py` |
-| Força bruta no login | limite por IP no nginx (429) e mesma mensagem de erro para email inexistente ou senha errada |
-| Sessão roubada | cookie assinado, `HttpOnly`, `Secure`, `SameSite=Lax`, validade de 30 dias |
-| CSRF | escritas só aceitam `application/json`, que outro site não consegue enviar sem uma autorização CORS que este servidor não dá; somado ao `SameSite=Lax` |
-| Demo sendo alterada | as rotas de escrita bloqueiam o usuário demo |
-
-## Privacidade e LGPD
-
-Ao abrir o cadastro para terceiros, quem opera o servidor passa a guardar dados
-financeiros de outras pessoas e é o **controlador** desses dados perante a LGPD. Pontos a considerar:
-
-- Publicar uma política de privacidade dizendo o que é guardado e para quê.
-- A exclusão de conta já existe (Configurações → Excluir minha conta) e apaga tudo.
-- Fazer backup do volume com segurança (ver [deploy.md](deploy.md)), porque o backup
-  também contém dados pessoais.
-- Para uso só seu, ou de pessoas convidadas, use `ALLOW_SIGNUP=false` depois de
-  criar as contas.
-- Confira se os termos de uso da Pluggy e do Meu Pluggy permitem o uso pretendido.
+| Dados pessoais em produção | o perfil pessoal não existe lá (o compose não repassa `PLUGGY_*`) |
+| Demo alterada por visitantes | as rotas de escrita respondem 403 para a demo |
+| Credenciais | só em variáveis de ambiente; o `.env` está no `.gitignore` |
+| CSRF | escritas só aceitam `application/json`, que outro site não consegue enviar sem uma autorização CORS que este servidor não dá |
+| Dados locais | `data/financas.db` fica só no seu computador e no `.gitignore` |

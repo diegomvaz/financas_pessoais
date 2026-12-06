@@ -1,6 +1,7 @@
 # Deploy no Coolify (build pack "Docker Compose"). Detalhes em docs/deploy.md.
 # - Defina o domínio só no serviço "web" (porta 80) pela interface do Coolify.
-# - As variáveis ${...:?} aparecem como obrigatórias na aba Environment Variables.
+# - Produção mostra só a DEMONSTRAÇÃO. As variáveis PLUGGY_* (conta pessoal) não
+#   são repassadas de propósito: mesmo cadastradas no Coolify, não chegam aos containers.
 services:
   web:
     build: ./frontend
@@ -24,13 +25,9 @@ services:
     expose:
       - "5000"
     environment:
-      SECRET_KEY: ${SECRET_KEY:?defina SECRET_KEY}
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?defina ENCRYPTION_KEY}
-      DEMO_CLIENT_ID: ${DEMO_CLIENT_ID:-}
-      DEMO_CLIENT_SECRET: ${DEMO_CLIENT_SECRET:-}
+      DEMO_CLIENT_ID: ${DEMO_CLIENT_ID:?defina DEMO_CLIENT_ID}
+      DEMO_CLIENT_SECRET: ${DEMO_CLIENT_SECRET:?defina DEMO_CLIENT_SECRET}
       DEMO_ITEM_IDS: ${DEMO_ITEM_IDS:-}
-      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
-      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
     volumes:
       - financas-data:/app/data
     healthcheck:
@@ -45,9 +42,8 @@ services:
     restart: unless-stopped
     command: ["python", "-m", "financas.sync", "--loop"]
     environment:
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?defina ENCRYPTION_KEY}
-      DEMO_CLIENT_ID: ${DEMO_CLIENT_ID:-}
-      DEMO_CLIENT_SECRET: ${DEMO_CLIENT_SECRET:-}
+      DEMO_CLIENT_ID: ${DEMO_CLIENT_ID:?defina DEMO_CLIENT_ID}
+      DEMO_CLIENT_SECRET: ${DEMO_CLIENT_SECRET:?defina DEMO_CLIENT_SECRET}
       DEMO_ITEM_IDS: ${DEMO_ITEM_IDS:-}
       SYNC_INTERVAL_SECONDS: ${SYNC_INTERVAL_SECONDS:-21600}  # 6h
     volumes:

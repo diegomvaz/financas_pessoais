@@ -1,4 +1,4 @@
-"""Consultas do painel. TODAS filtram pelo usuário (via items.user_id)."""
+"""Consultas do painel. TODAS filtram pelo perfil (via items.profile)."""
 import sqlite3
 
 # Categorias que só movem dinheiro entre as próprias contas e não são receita nem
@@ -16,33 +16,33 @@ _USER_TX = """
     FROM transactions t
     JOIN accounts a ON a.id = t.account_id
     JOIN items i    ON i.id = a.item_id
-    WHERE i.user_id = ?
+    WHERE i.profile = ?
 """
 
 
-def accounts(conn: sqlite3.Connection, user_id: int) -> list[dict]:
+def accounts(conn: sqlite3.Connection, profile: str) -> list[dict]:
     rows = conn.execute(
         """SELECT a.id, a.name, a.type, a.subtype, a.number, a.balance, a.currency_code,
                   i.connector_name, a.synced_at
            FROM accounts a JOIN items i ON i.id = a.item_id
-           WHERE i.user_id = ?
+           WHERE i.profile = ?
            ORDER BY i.connector_name, a.type, a.name""",
-        (user_id,),
+        (profile,),
     ).fetchall()
     return [dict(r) for r in rows]
 
 
-def available_months(conn: sqlite3.Connection, user_id: int) -> list[str]:
+def available_months(conn: sqlite3.Connection, profile: str) -> list[str]:
     rows = conn.execute(
         f"SELECT DISTINCT substr(t.date, 1, 7) AS month {_USER_TX} ORDER BY month DESC",
-        (user_id,),
+        (profile,),
     ).fetchall()
     return [r["month"] for r in rows]
 
 
-def month_summary(conn: sqlite3.Connection, user_id: int, month: str) -> dict:
+def month_summary(conn: sqlite3.Connection, profile: str, month: str) -> dict:
     """Receitas, despesas e gastos por categoria de um mês (YYYY-MM)."""
-    params = (user_id, month, *EXCLUDED_CATEGORIES)
+    params = (profile, month, *EXCLUDED_CATEGORIES)
     totals = conn.execute(
         f"""SELECT
               COALESCE(SUM(CASE WHEN t.amount > 0 THEN t.amount END), 0) AS income,
@@ -65,7 +65,7 @@ def month_summary(conn: sqlite3.Connection, user_id: int, month: str) -> dict:
     }
 
 
-def monthly_series(conn: sqlite3.Connection, user_id: int, until: str, months: int = 6) -> list[dict]:
+def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: int = 6) -> list[dict]:
     """Receitas e despesas dos `months` meses até `until` (inclusive), sem lacunas."""
     year, mon = map(int, until.split("-"))
     keys = []
@@ -82,7 +82,7 @@ def monthly_series(conn: sqlite3.Connection, user_id: int, until: str, months: i
                    COALESCE(SUM(CASE WHEN t.amount < 0 THEN -t.amount END), 0) AS expenses
             {_USER_TX} AND substr(t.date, 1, 7) BETWEEN ? AND ? AND {_EXCLUDED_SQL}
             GROUP BY 1""",
-        (user_id, keys[0], keys[-1], *EXCLUDED_CATEGORIES),
+        (profile, keys[0], keys[-1], *EXCLUDED_CATEGORIES),
     ).fetchall()
     by_month = {r["month"]: r for r in rows}
     return [
@@ -93,13 +93,13 @@ def monthly_series(conn: sqlite3.Connection, user_id: int, until: str, months: i
     ]
 
 
-def transactions(conn: sqlite3.Connection, user_id: int, month: str) -> list[dict]:
+def transactions(conn: sqlite3.Connection, profile: str, month: str) -> list[dict]:
     rows = conn.execute(
         f"""SELECT t.id, t.date, t.description, t.amount, t.type, t.category, t.status,
                    a.name AS account_name, a.type AS account_type,
                    (COALESCE(t.category, '') IN ({', '.join('?' * len(EXCLUDED_CATEGORIES))})) AS internal
             {_USER_TX} AND substr(t.date, 1, 7) = ?
             ORDER BY t.date DESC""",
-        (*EXCLUDED_CATEGORIES, user_id, month),
+        (*EXCLUDED_CATEGORIES, profile, month),
     ).fetchall()
     return [{**dict(r), "internal": bool(r["internal"])} for r in rows]

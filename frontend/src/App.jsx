@@ -1,38 +1,44 @@
 import { useEffect, useState } from 'react'
-import { api } from './api'
+import { api, setProfile } from './api'
 import Dashboard from './pages/Dashboard'
-import Login from './pages/Login'
 import Settings from './pages/Settings'
 
-export default function App() {
-  const [config, setConfig] = useState(null)
-  const [user, setUser] = useState(undefined) // undefined = carregando, null = deslogado
-  const [page, setPage] = useState('dashboard')
+const STORAGE_KEY = 'financas.profile'
 
-  const refreshUser = () => api.get('/api/me').then(setUser).catch(() => setUser(null))
+export default function App() {
+  const [profiles, setProfiles] = useState(null)
+  const [profile, setActive] = useState(null)
+  const [page, setPage] = useState('dashboard')
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    api.get('/api/config').then(async (cfg) => {
-      setConfig(cfg)
-      const current = await api.get('/api/me').catch(() => null)
-      // Link direto para a demonstração (https://seu-dominio/#demo), só para quem não está logado
-      if (!current && window.location.hash === '#demo' && cfg.demoEnabled) {
-        history.replaceState(null, '', window.location.pathname)
-        setUser(await api.post('/api/auth/demo').catch(() => null))
-        return
-      }
-      setUser(current)
-    }).catch(() => setUser(null))
+    api.get('/api/config')
+      .then(({ profiles }) => {
+        setProfiles(profiles)
+        const saved = profiles.find((p) => p.id === localStorage.getItem(STORAGE_KEY))
+        choose(saved ?? profiles[0] ?? null)
+      })
+      .catch((e) => setError(e.message))
   }, [])
 
-  async function logout() {
-    await api.post('/api/auth/logout').catch(() => {})
-    setUser(null)
-    setPage('dashboard')
+  function choose(p) {
+    setProfile(p?.id ?? null)
+    setActive(p)
+    if (p) localStorage.setItem(STORAGE_KEY, p.id)
   }
 
-  if (user === undefined || !config) return <p className="muted" style={{ padding: '1.5rem' }}>Carregando…</p>
-  if (!user) return <Login config={config} onLogin={(u) => { setUser(u); setPage('dashboard') }} />
+  if (error) return <p className="error" style={{ padding: '1.5rem' }}>{error}</p>
+  if (!profiles) return <p className="muted" style={{ padding: '1.5rem' }}>Carregando…</p>
+  if (!profile) {
+    return (
+      <main>
+        <div className="card stack">
+          <h1>Nenhum perfil configurado</h1>
+          <p className="muted">Defina as variáveis <code>PLUGGY_*</code> (sua conta) e/ou <code>DEMO_*</code> (demonstração). Veja docs/configuracao.md.</p>
+        </div>
+      </main>
+    )
+  }
 
   return (
     <>
@@ -40,22 +46,28 @@ export default function App() {
         <strong>Finanças pessoais</strong>
         <nav>
           <button className={page === 'dashboard' ? 'active' : ''} onClick={() => setPage('dashboard')}>Painel</button>
-          <button className={page === 'settings' ? 'active' : ''} onClick={() => setPage('settings')}>Configurações</button>
+          <button className={page === 'settings' ? 'active' : ''} onClick={() => setPage('settings')}>Conexões</button>
         </nav>
         <span className="spacer" />
-        <span className="muted small">{user.isDemo ? 'Demonstração' : user.email}</span>
-        <button onClick={logout}>{user.isDemo ? 'Sair da demonstração' : 'Sair'}</button>
+        {profiles.length > 1 && (
+          <label className="row small" style={{ display: 'flex', width: 'auto' }}>
+            Perfil
+            <select value={profile.id} onChange={(e) => choose(profiles.find((p) => p.id === e.target.value))} style={{ width: 'auto' }}>
+              {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+        )}
       </header>
-      {user.isDemo && (
+      {profile.readOnly && (
         <div className="banner">
           Você está vendo uma <b>demonstração</b> com dados fictícios do ambiente de testes da Pluggy.
-          {config.signupEnabled && ' Crie uma conta para conectar seus próprios bancos.'}
         </div>
       )}
-      <main>
+      {/* key: remonta as páginas ao trocar de perfil, recarregando os dados */}
+      <main key={profile.id}>
         {page === 'dashboard'
-          ? <Dashboard user={user} goToSettings={() => setPage('settings')} />
-          : <Settings user={user} refreshUser={refreshUser} onLogout={() => { setUser(null); setPage('dashboard') }} />}
+          ? <Dashboard profile={profile} goToSettings={() => setPage('settings')} />
+          : <Settings profile={profile} />}
       </main>
     </>
   )

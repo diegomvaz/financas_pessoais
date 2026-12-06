@@ -4,33 +4,31 @@ Todas as configurações vêm de variáveis de ambiente: em desenvolvimento, do 
 `.env` na raiz (modelo em `.env.example`); em produção, da aba *Environment
 Variables* do Coolify.
 
-| Variável | Obrigatória | Padrão | Usada por | Descrição |
-|---|---|---|---|---|
-| `SECRET_KEY` | sim | — | api | Assina o cookie de sessão. Se for trocada, todo mundo é deslogado. |
-| `ENCRYPTION_KEY` | sim | — | api, sync | Chave Fernet que criptografa as credenciais Pluggy dos usuários. **Se for perdida ou trocada, as credenciais salvas ficam ilegíveis** e cada usuário precisa cadastrá-las de novo. |
-| `DEMO_CLIENT_ID` | não | — | api, sync | Client ID da Pluggy usado só pela demonstração. |
-| `DEMO_CLIENT_SECRET` | não | — | api, sync | Client Secret da demonstração. Sem ele e o `DEMO_CLIENT_ID`, a demo fica desativada. |
-| `DEMO_ITEM_IDS` | não | — | api, sync | IDs das conexões do sandbox exibidas na demo, separados por vírgula. |
-| `ALLOW_SIGNUP` | não | `true` | api | `false` desliga o cadastro de novas contas; o login continua funcionando. |
-| `SYNC_INTERVAL_SECONDS` | não | `21600` (6h) | sync | Intervalo entre as rodadas de sincronização. |
-| `SESSION_COOKIE_SECURE` | não | `true` | api | Cookie de sessão só por HTTPS. Use `false` apenas para testar a stack Docker localmente por HTTP. |
-| `DB_PATH` | não | `data/financas.db` (local), `/app/data/financas.db` (Docker) | api, sync | Caminho do arquivo SQLite. |
+| Variável | Onde | Padrão | Descrição |
+|---|---|---|---|
+| `PLUGGY_CLIENT_ID` | **só dev** | — | Client ID da sua aplicação Pluggy. Ativa o perfil "Minha conta". |
+| `PLUGGY_CLIENT_SECRET` | **só dev** | — | Client Secret da sua aplicação Pluggy. |
+| `PLUGGY_ITEM_IDS` | **só dev** | — | IDs das suas conexões, separados por vírgula. Também dá para adicioná-las pela tela Conexões. |
+| `DEMO_CLIENT_ID` | dev e produção | — | Client ID usado pela demonstração. Obrigatória no compose. |
+| `DEMO_CLIENT_SECRET` | dev e produção | — | Client Secret da demonstração. Obrigatória no compose. |
+| `DEMO_ITEM_IDS` | dev e produção | — | IDs das conexões do **sandbox** exibidas na demo, separados por vírgula. |
+| `SYNC_INTERVAL_SECONDS` | dev e produção | `21600` (6h) | Intervalo entre as rodadas do sync automático (`--loop`). |
+| `DB_PATH` | dev e produção | `data/financas.db` (local), `/app/data/financas.db` (Docker) | Caminho do arquivo SQLite. |
 
-## Gerando as chaves
+Um perfil só aparece se o Client ID **e** o Client Secret dele estiverem definidos.
 
-```powershell
-# SECRET_KEY
-.venv\Scripts\python -c "import secrets; print(secrets.token_urlsafe(48))"
+## Conta pessoal só em desenvolvimento
 
-# ENCRYPTION_KEY
-.venv\Scripts\python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-```
-
-Use valores diferentes em desenvolvimento e em produção. Guarde a `ENCRYPTION_KEY`
-de produção num gerenciador de senhas.
+O `docker-compose.yml` não repassa `PLUGGY_*` aos containers. Mesmo que essas
+variáveis sejam cadastradas no Coolify, o perfil pessoal não existe em produção.
+Como o app não tem login, essa é a proteção dos seus dados: **não acrescente
+`PLUGGY_*` ao compose.**
 
 ## Credenciais da demonstração
 
-Use credenciais de uma aplicação Pluggy que tenha apenas conexões do **sandbox**
-(Pluggy Bank), porque qualquer visitante vê o que estiver em `DEMO_ITEM_IDS`.
-**Nunca** coloque ali uma conexão com dados reais.
+Podem ser da mesma aplicação Pluggy que você usa na conta pessoal, porque a demo só
+mostra os itens listados em `DEMO_ITEM_IDS`. Coloque ali **apenas** conexões do
+sandbox (Pluggy Bank), porque qualquer visitante as vê.
+
+Um mesmo Item ID não pode estar nos dois perfis. Se aparecer em `PLUGGY_ITEM_IDS`
+e em `DEMO_ITEM_IDS`, fica com o perfil pessoal.
