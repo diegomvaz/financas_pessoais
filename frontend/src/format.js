@@ -116,6 +116,7 @@ const CATEGORY_PT = {
   'Interests charged': 'Juros',
   'Income': 'Receitas',
   'Fixed income': 'Renda fixa',
+  'Income taxes': 'Imposto de renda',
   'Vehicle financing': 'Financiamento de veículo',
   'Automatic investment': 'Aplicação automática',
   'Mutual funds': 'Fundos de investimento',

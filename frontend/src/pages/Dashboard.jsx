@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, useTransition } from 'react'
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, CreditCard, Landmark, Scale, Wallet } from 'lucide-react'
 import { api } from '../api'
 import CategoryBars from '../components/CategoryBars'
@@ -25,18 +25,57 @@ export default function Dashboard({ profile, goToSettings }) {
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [notice, setNotice] = useState(null)
+  const [, startTransition] = useTransition()
+
+  // Cache por mês (promessas): voltar a um mês já visto e ir para os vizinhos,
+  // que são pré-carregados, é instantâneo. Esvazia quando os dados mudam.
+  const cache = useRef(new Map())
+  const fetchMonth = useCallback((m) => {
+    const key = m ?? ''
+    if (!cache.current.has(key)) {
+      const q = m ? `?month=${m}` : ''
+      const p = Promise.all([api.get(`/api/dashboard${q}`), api.get(`/api/transactions${q}`)])
+        .then(([d, t]) => ({ d, txs: t.transactions }))
+      p.catch(() => cache.current.delete(key))
+      cache.current.set(key, p)
+    }
+    return cache.current.get(key)
+  }, [])
+  const refresh = useCallback(() => {
+    cache.current.clear()
+    setReload((n) => n + 1)
+  }, [])
 
   useEffect(() => {
-    const q = month ? `?month=${month}` : ''
-    Promise.all([api.get(`/api/dashboard${q}`), api.get(`/api/transactions${q}`), api.get('/api/categories')])
-      .then(([d, t, c]) => {
+    let live = true
+    fetchMonth(month).then(({ d, txs: list }) => {
+      if (!live) return
+      cache.current.set(d.month, Promise.resolve({ d, txs: list }))
+      // A troca de mês re-renderiza a lista inteira: em transição, sem travar cliques
+      startTransition(() => {
         setData(d)
-        setTxs(t.transactions)
-        setCategories(c.categories)
+        setTxs(list)
         if (!month) setMonth(d.month)
       })
-      .catch((e) => setError(e.message))
-  }, [month, reload])
+      const prefetch = () => {
+        const oldest = d.months.at(-1)
+        const older = addMonths(d.month, -1)
+        const newer = addMonths(d.month, 1)
+        if (oldest && older >= oldest) fetchMonth(older)
+        if (newer <= ym(new Date())) fetchMonth(newer)
+      }
+      if (window.requestIdleCallback) window.requestIdleCallback(prefetch)
+      else setTimeout(prefetch, 300)
+    }).catch((e) => live && setError(e.message))
+    return () => { live = false }
+  }, [month, reload, fetchMonth])
+
+  useEffect(() => {
+    api.get('/api/categories').then((c) => setCategories(c.categories)).catch(() => {})
+  }, [reload])
+
+  // Mês escolhido ainda carregando: o título já mostra o novo mês, o resto esmaece
+  const loading = data && month && data.month !== month
 
   if (error) return <p className="text-negative">{error}</p>
   if (!data) return <DashboardSkeleton />
@@ -70,11 +109,11 @@ export default function Dashboard({ profile, goToSettings }) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm text-muted-foreground">Resumo do mês</p>
-          <MonthPicker months={data.months} value={data.month} onChange={setMonth} />
+          <MonthPicker months={data.months} value={month ?? data.month} onChange={setMonth} />
         </div>
         <div className="flex flex-col gap-1 sm:items-end">
           {!profile.readOnly && (
-            <RefreshButton onDone={() => setReload((n) => n + 1)} onMessage={setNotice} />
+            <RefreshButton onDone={refresh} onMessage={setNotice} />
           )}
           <span className="text-xs text-muted-foreground" title={dateTime(data.syncedAt)}>
             Dados atualizados {timeAgo(data.syncedAt)}
@@ -88,6 +127,9 @@ export default function Dashboard({ profile, goToSettings }) {
         </p>
       )}
 
+      {/* Dados do mês: esmaecem enquanto o próximo mês carrega */}
+      <div aria-busy={loading || undefined}
+        className={cn('space-y-6 transition-opacity duration-200', loading && 'pointer-events-none opacity-50')}>
       {/* Indicadores */}
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat icon={Wallet} label="Saldo em contas" value={money(bankBalance)} note="contas bancárias, hoje" />
@@ -120,8 +162,10 @@ export default function Dashboard({ profile, goToSettings }) {
           <CardAction><Badge variant="secondary" className="tabular">{txs.length}</Badge></CardAction>
         </CardHeader>
         <CardContent><TransactionList transactions={txs} categories={categories} editable={!profile.readOnly}
-          onChanged={() => setReload((n) => n + 1)} /></CardContent>
+          onChanged={refresh} /></CardContent>
       </Card>
+
+      </div>
 
       {/* Contas */}
       <section>
@@ -155,12 +199,24 @@ export default function Dashboard({ profile, goToSettings }) {
   )
 }
 
-function MonthPicker({ months, value, onChange }) {
-  // months vem do mais novo ao mais antigo
-  const list = months.includes(value) ? months : [value, ...months]
-  const i = list.indexOf(value)
-  const older = list[i + 1]
-  const newer = list[i - 1]
+// Lista do seletor: janela fixa com o mês atual e os anteriores. A cada mês novo, o
+// mais antigo sai. As setas vão além da lista, mês a mês, até o mais antigo com dados.
+// Meses futuros (parcelas do cartão) ficam de fora.
+const MONTH_WINDOW = 12
+const ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+const addMonths = (month, n) => {
+  const [y, m] = month.split('-').map(Number)
+  return ym(new Date(y, m - 1 + n, 1))
+}
+const lastMonths = (n, today = new Date()) => Array.from({ length: n }, (_, i) => addMonths(ym(today), -i))
+
+function MonthPicker({ months: withData, value, onChange }) {
+  const current = ym(new Date())
+  const window_ = lastMonths(MONTH_WINDOW)  // do mais novo ao mais antigo
+  const list = window_.includes(value) ? window_ : [...window_, value].sort().reverse()
+  const oldest = withData.at(-1) ?? window_.at(-1)  // withData vem do mais novo ao mais antigo
+  const older = value > oldest ? addMonths(value, -1) : null
+  const newer = value < current ? addMonths(value, 1) : null
   return (
     <div className="-ml-1 flex items-center gap-1">
       <Button variant="ghost" size="icon-sm" disabled={!older} onClick={() => onChange(older)} aria-label="Mês anterior">
@@ -171,7 +227,7 @@ function MonthPicker({ months, value, onChange }) {
           className="h-auto border-0 bg-transparent px-1 text-2xl font-semibold tracking-tight shadow-none dark:bg-transparent dark:hover:bg-transparent">
           <SelectValue>{monthTitle(value)}</SelectValue>
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent position="popper" align="start" className="max-h-96">
           {list.map((m) => <SelectItem key={m} value={m}>{monthTitle(m)}</SelectItem>)}
         </SelectContent>
       </Select>
@@ -215,7 +271,7 @@ function Delta({ now, before, month }) {
   return <>{pct > 0 ? '▲' : pct < 0 ? '▼' : '='} {Math.abs(pct)}% vs {monthShort(month)}</>
 }
 
-function ChartCard({ series, selected, onSelect }) {
+const ChartCard = memo(function ChartCard({ series, selected, onSelect }) {
   const [table, setTable] = useState(false)
   return (
     // flex-1 no conteúdo: o gráfico estica até a altura do cartão de categorias
@@ -258,7 +314,7 @@ function ChartCard({ series, selected, onSelect }) {
       </CardContent>
     </Card>
   )
-}
+})
 
 function DashboardSkeleton() {
   return (

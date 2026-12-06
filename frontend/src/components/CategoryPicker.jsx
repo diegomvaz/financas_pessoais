@@ -33,14 +33,37 @@ const itemClass = 'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5
  * `onChanged` recarrega o painel (a categoria pode mudar os totais).
  */
 export default function CategoryPicker({ t, categories, onChanged, editable, className, hint }) {
-  const [open, setOpen] = useState(false)
+  // Cada linha da lista tem um; o menu (Popover + busca) só é criado ao abrir,
+  // para a lista de centenas de transações renderizar rápido ao trocar de mês.
+  const [active, setActive] = useState(false)
+  const label = categoryPt(t.category)
+  if (!editable) return <span className={className} title={hint}>{label}</span>
+  const trigger = (
+    <TriggerButton t={t} label={label} hint={hint} className={className}
+      onClick={active ? undefined : () => setActive(true)} />
+  )
+  if (!active) return trigger
+  return <CategoryMenu t={t} categories={categories} onChanged={onChanged} trigger={trigger} />
+}
+
+function TriggerButton({ t, label, hint, className, ...props }) {
+  return (
+    <button type="button" title={hint ? `${hint} · clique para trocar` : 'Clique para trocar a categoria'}
+      className={cn('group/cat -mx-1 inline-flex max-w-full items-center gap-1 rounded px-1 text-left hover:text-foreground',
+        'focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none', className)} {...props}>
+      <span className="truncate">{label}</span>
+      {t.category_source === 'manual' && <span className="size-1.5 shrink-0 rounded-full bg-income" aria-label="(escolhida por você)" />}
+      <Pencil className="size-3 shrink-0 opacity-0 group-hover/cat:opacity-60 max-md:hidden" aria-hidden="true" />
+    </button>
+  )
+}
+
+function CategoryMenu({ t, categories, onChanged, trigger }) {
+  const [open, setOpen] = useState(true)
   const [search, setSearch] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const options = useMemo(() => buildOptions(categories), [categories])
-  const label = categoryPt(t.category)
-
-  if (!editable) return <span className={className} title={hint}>{label}</span>
 
   const save = async (category) => {
     setSaving(true)
@@ -62,15 +85,7 @@ export default function CategoryPicker({ t, categories, onChanged, editable, cla
 
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setSearch(''); setError('') } }}>
-      <PopoverTrigger asChild>
-        <button type="button" title={hint ? `${hint} · clique para trocar` : 'Clique para trocar a categoria'}
-          className={cn('group/cat -mx-1 inline-flex max-w-full items-center gap-1 rounded px-1 text-left hover:text-foreground',
-            'focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none', className)}>
-          <span className="truncate">{label}</span>
-          {t.category_source === 'manual' && <span className="size-1.5 shrink-0 rounded-full bg-income" aria-label="(escolhida por você)" />}
-          <Pencil className="size-3 shrink-0 opacity-0 group-hover/cat:opacity-60" aria-hidden="true" />
-        </button>
-      </PopoverTrigger>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-0">
         <Command loop filter={filter} className={cn(saving && 'pointer-events-none opacity-60')}>
           <Command.Input value={search} onValueChange={setSearch} autoFocus placeholder="Procurar ou criar categoria…"

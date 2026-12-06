@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { categoryPt, money } from '../format'
 
 const TOP = 7
 
 // Despesas por categoria: barra proporcional à maior, valor e % do total.
-export default function CategoryBars({ categories }) {
+export default memo(function CategoryBars({ categories }) {
   const [all, setAll] = useState(false)
   if (!categories.length) {
     return <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma despesa neste mês.</p>
@@ -39,4 +39,4 @@ export default function CategoryBars({ categories }) {
       )}
     </div>
   )
-}
+})

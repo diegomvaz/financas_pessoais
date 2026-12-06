@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter, Search } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import CategoryPicker from './CategoryPicker'
+import { useMediaQuery } from '../media'
 
 // Transações fora dos totais de receita e despesa (campo `kind` da API)
 const OUTSIDE = {
@@ -136,7 +137,12 @@ function useHideTransfers() {
 }
 
 // Transações do mês: tabela em telas largas, lista agrupada por dia no celular.
-export default function TransactionList({ transactions, categories = [], onChanged, editable = false }) {
+// memo: só re-renderiza quando as transações (ou categorias) mudam, não a cada clique no painel
+const NO_CATEGORIES = []
+export default memo(function TransactionList({ transactions, categories = NO_CATEGORIES, onChanged, editable = false }) {
+  // Só o layout da tela atual é montado (tabela ou lista do celular): centenas de
+  // linhas em dobro deixavam a troca de mês lenta
+  const wide = useMediaQuery('(min-width: 768px)')
   const [hideTransfers, setHideTransfers] = useHideTransfers()
   const movementCount = useMemo(() => transactions.filter(isMovement).length, [transactions])
   const visible = useMemo(
@@ -218,7 +224,8 @@ export default function TransactionList({ transactions, categories = [], onChang
       )}
 
       {/* Celular: lista por dia */}
-      <div className="space-y-5 md:hidden">
+      {!wide && (
+      <div className="space-y-5">
         {byDay.map(([day, items]) => (
           <section key={day}>
             <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{dayHeader(day)}</h3>
@@ -240,10 +247,11 @@ export default function TransactionList({ transactions, categories = [], onChang
           </section>
         ))}
       </div>
+      )}
 
       {/* Telas largas: tabela */}
-      {filtered.length > 0 && (
-        <div className="hidden md:block">
+      {wide && filtered.length > 0 && (
+        <div>
           {!isDefaultSort && (
             <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
               <span>
@@ -291,4 +299,4 @@ export default function TransactionList({ transactions, categories = [], onChang
       )}
     </div>
   )
-}
+})
