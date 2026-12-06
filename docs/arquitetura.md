@@ -114,6 +114,11 @@ mostra esse caso como `TOO_SOON`, com o horário em que a próxima consulta fica
 liberada, e baixa mesmo assim o que a Pluggy já tem. Os status finais
 `LOGIN_ERROR` e `WAITING_USER_INPUT` significam que é preciso reconectar o banco.
 
+**Conexões do Meu Pluggy não aceitam atualização manual.** O `PATCH` responde 400
+`MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED`, porque o próprio Meu Pluggy atualiza cada banco a
+cada 24h. O app mostra esse caso como `AUTO_ONLY` e só baixa o que já chegou. Para
+essas conexões, o botão funciona como uma sincronização.
+
 **Limitação conhecida:** uma transação que some na Pluggy (por exemplo, uma
 pendente cancelada) continua no banco local.
 

@@ -110,6 +110,9 @@ def _update_error(item_id: str, resp: requests.Response) -> dict:
         body = resp.json()
     except ValueError:
         body = {}
+    # Conexões do Meu Pluggy só são atualizadas pelo próprio Meu Pluggy (a cada 24h)
+    if body.get("codeDescription") == "MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED":
+        return {"item": item_id, "status": "AUTO_ONLY"}
     if body.get("codeDescription") == "CLIENT_IS_UPDATING_BEFORE_ALLOWED_FREQUENCY":
         data = body.get("data") or {}
         return {"item": item_id, "status": "TOO_SOON", "lastUpdatedAt": data.get("lastUpdatedAt"),

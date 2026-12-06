@@ -33,6 +33,9 @@ export default function RefreshButton({ onDone, onMessage }) {
     try {
       setPhase('Pedindo ao banco…')
       const started = await api.post('/api/bank-update')
+      if (started.results.some((r) => r.status === 'AUTO_ONLY')) {
+        notes.push('conexões do Meu Pluggy são atualizadas por ele a cada 24 h; baixei o que já chegou')
+      }
       for (const r of started.results) {
         if (r.status === 'TOO_SOON') {
           // Limite da Pluggy: uma consulta manual ao banco por hora, por conexão

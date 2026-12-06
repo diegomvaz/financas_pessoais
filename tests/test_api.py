@@ -215,6 +215,15 @@ def test_bank_update_flow(client):
     assert get(client, "/api/dashboard", "pessoal").json["syncedAt"]
 
 
+def test_bank_update_meu_pluggy(client, monkeypatch):
+    def not_allowed(self, item_id):
+        err = http_error(400)
+        err.response._content = b'{"code":400,"codeDescription":"MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED"}'
+        raise err
+    monkeypatch.setattr(FakePluggy, "update_item", not_allowed)
+    assert post(client, "/api/bank-update", "pessoal").json["results"] == [{"item": PERSONAL_ITEM, "status": "AUTO_ONLY"}]
+
+
 def test_bank_update_too_soon(client, monkeypatch):
     def too_soon(self, item_id):
         err = http_error(409)
