@@ -243,11 +243,10 @@ def wealth():
     """Visão de patrimônio: os 12 meses até o mês pedido (padrão: o atual)."""
     conn, pid = get_db(), g.profile.id
     month = month_param(conn, pid)
-    accounts = reports.accounts(conn, pid)
     return {
         "month": month,
         "months": reports.available_months(conn, pid),
-        "bankBalance": round(sum(a["balance"] or 0 for a in accounts if a["type"] == "BANK"), 2),
+        "netWorth": reports.net_worth(conn, pid),
         **reports.wealth(conn, pid, month),
     }
 
@@ -288,6 +287,20 @@ def set_transaction_category(tx_id):
         raise ApiError(str(e), 404) from e
     except ValueError as e:
         raise ApiError(str(e)) from e
+    return {"ok": True}
+
+
+@app.put("/api/transactions/<tx_id>/extraordinary")
+@with_profile
+@writable
+def set_transaction_extraordinary(tx_id):
+    value = body().get("extraordinary")
+    if not isinstance(value, bool):
+        raise ApiError("extraordinary deve ser true ou false")
+    try:
+        rules.set_extraordinary(get_db(), g.profile.id, tx_id, value)
+    except LookupError as e:
+        raise ApiError(str(e), 404) from e
     return {"ok": True}
 
 

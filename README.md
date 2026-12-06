@@ -21,9 +21,10 @@ variáveis `PLUGGY_*` nem chegam aos containers.
   despesas por categoria (clique para filtrar a lista), contas e transações; tema claro e escuro; feito também para celular
 - Totais sem dupla contagem: pagamento de fatura, transferências entre suas contas
   e investimentos ficam fora de receitas e despesas
-- Patrimônio: para onde foi o resultado de cada mês nos últimos 12 meses (economizado,
-  investido, extraordinário e a sobra em conta); valores grandes e pontuais (carro,
-  imóvel, empréstimo) vão para a categoria Extraordinário e saem da visão mensal
+- Patrimônio: o patrimônio de hoje (investimentos + contas) com a composição por
+  aplicação e, nos últimos 12 meses, o economizado, o extraordinário e o resultado
+  (investido + extraordinário); valores grandes e pontuais (carro, imóvel, empréstimo)
+  são marcados como extraordinários, mantêm a categoria e saem da visão mensal
 - Lista de transações com busca, ordenação por várias colunas (Ctrl+clique; no celular, por um menu),
   filtros por coluna, final do cartão usado e opção de ocultar o que fica fora dos totais (transferências, faturas, investimentos e extraordinários)
 - Detalhes de cada transação num modal: horário, quem pagou e quem recebeu (PIX, TED,

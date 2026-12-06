@@ -37,7 +37,9 @@ export const monthTitle = (ym) => {
 }
 // "qua., 23 de abr." — cabeçalho dos grupos de transações no celular
 const dayFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-export const dayHeader = (iso) => dayFmt.format(new Date(`${iso.slice(0, 10)}T12:00:00Z`))
+const dayYearFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+export const dayHeader = (iso, withYear = false) =>
+  (withYear ? dayYearFmt : dayFmt).format(new Date(`${iso.slice(0, 10)}T12:00:00Z`))
 // "há 5 min", "há 2 h", "há 3 dias"
 export const timeAgo = (iso) => {
   if (!iso) return 'nunca'
@@ -115,7 +117,6 @@ const CATEGORY_PT = {
   'Insurance': 'Serviços financeiros',
   'Taxes': 'Impostos',
   'Investments': 'Investimentos',
-  'Extraordinary': 'Extraordinário',  // categoria sua, não da Pluggy (ver reports.EXTRAORDINARY_CATEGORIES)
   'Transfers': 'Transferências',
   'Transfer - PIX': 'Transferências',
   'Transfer - Bank Slip': 'Boleto',

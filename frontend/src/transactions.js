@@ -5,7 +5,7 @@ export const OUTSIDE = {
   transfer: { label: 'entre suas contas', hint: 'Transferência entre suas contas conectadas: o dinheiro só muda de conta, então não entra no total' },
   internal: { label: 'fora do total', hint: 'Pagamento de fatura: os gastos já contam no cartão, então não entra no total' },
   investment: { label: 'investimento', hint: 'Aplicação ou resgate: o dinheiro muda de lugar, então não é receita nem despesa' },
-  extraordinary: { label: 'extraordinário', hint: 'Valor grande e pontual (carro, imóvel, empréstimo): fica fora da visão mensal e aparece em Patrimônio' },
+  extraordinary: { label: 'extraordinário', hint: 'Marcada como extraordinária (valor grande e pontual: carro, imóvel, empréstimo): fica fora da visão mensal e aparece em Patrimônio' },
 }
 
 // Conta com o final do cartão (cartões virtuais aparecem separados)

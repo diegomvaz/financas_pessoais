@@ -121,3 +121,16 @@ def test_transaction_choice_beats_every_rule(card_conn):
     assert categories(card_conn)["c1"] == "Travel"
     with pytest.raises(LookupError):
         rules.set_transaction_category(card_conn, "demo", "c1", "X")  # de outro perfil
+
+
+def test_migration_7_turns_extraordinary_category_into_flag(tmp_path):
+    c = db.connect(tmp_path / "v6.db")
+    db.migrate(c)
+    c.execute("DROP TABLE extraordinary")
+    c.execute("PRAGMA user_version = 6")
+    c.execute("""INSERT INTO category_rules (profile, kind, match, category, created_at) VALUES
+                 ('pessoal', 'transaction', 't1', 'Extraordinary', 'x'),
+                 ('pessoal', 'transaction', 't2', 'Presentes', 'x')""")
+    db.migrate(c)
+    assert [tuple(r) for r in c.execute("SELECT profile, transaction_id FROM extraordinary")] == [("pessoal", "t1")]
+    assert [r[0] for r in c.execute("SELECT match FROM category_rules")] == ["t2"]  # as outras ficam

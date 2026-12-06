@@ -77,10 +77,11 @@ selo "investimento" e o cartão **Resultado** mostra quanto você investiu (ou r
 no mês. Rendimentos e dividendos contam como receita.
 
 **E valores grandes e pontuais?** Compra de carro ou imóvel, quitação de empréstimo
-e outros valores fora do comum distorcem o mês. Na lista de transações, troque a
-categoria para **Extraordinário**: a transação sai de receitas, despesas, gráfico e
-média, ganha o selo "extraordinário", e o cartão **Resultado** mostra o valor à parte.
-Ela continua visível na página **Patrimônio**. Vale para saídas e para entradas (por
+e outros valores fora do comum distorcem o mês. Abra os detalhes da transação (clique
+na linha) e ligue **Extraordinário**: ela sai de receitas, despesas, gráfico e média,
+ganha o selo "extraordinário", e o cartão **Resultado** mostra o valor à parte. A
+categoria continua a mesma (pode trocá-la normalmente), e a transação aparece na
+página **Patrimônio**, somada na sua categoria. Vale para saídas e para entradas (por
 exemplo, o dinheiro de um empréstimo ou a venda de um carro).
 
 ## Patrimônio
@@ -90,12 +91,14 @@ A página **Patrimônio** mostra os últimos 12 meses (até o mês atual) de out
 
 | Item | O que mostra |
 |---|---|
-| Economizado | receitas − despesas da visão mensal (com as receitas do mês, não a média) |
-| Investido | aplicado − resgatado |
-| Extraordinário | saídas − entradas na categoria Extraordinário |
-| Sobra em conta | economizado − investido − extraordinário: o que ficou (ou saiu) do dinheiro em conta |
-| Para onde foi o dinheiro | os três por mês, em gráfico ou tabela (com receitas, despesas e a sobra) |
-| Extraordinários | a lista das transações extraordinárias do período |
+| Patrimônio hoje | investimentos + saldo das contas, agora. Só o que está conectado: bens (imóvel, carro), dívidas de empréstimo ou financiamento e as faturas dos cartões (gastos ainda a pagar) não entram |
+| Composição do patrimônio | cada aplicação e conta, com o saldo, a % do total e, quando o banco informa, o valor aplicado, o rendimento e o vencimento |
+| Economizado | receitas − despesas da visão mensal no período (com as receitas do mês, não a média) |
+| Extraordinário | saldo das transações marcadas como extraordinárias no período (saídas − entradas) |
+| Resultado do ano | investido (aplicado − resgatado) + extraordinário: quanto virou patrimônio no período |
+| Para onde foi o dinheiro | economizado, investido e extraordinário por mês, em gráfico ou tabela (com receitas, despesas e a sobra em conta: economizado − investido − extraordinário) |
+| Extraordinários por categoria | ao lado da composição: o saldo das extraordinárias de cada categoria no período (+ entrou, − saiu). Clique numa categoria para filtrar a lista abaixo; clique de novo para tirar o filtro |
+| Transações extraordinárias | a mesma lista de transações do Painel (busca, ordenação, filtros, detalhes e troca de categoria), com as extraordinárias do período e a data com o ano. Desligar "Extraordinário" nos detalhes devolve a transação à visão mensal |
 
 A sobra é aproximada: uma compra no cartão conta no mês da compra, mas a conta só
 paga a fatura depois.

@@ -50,11 +50,12 @@ function Amount({ t, className }) {
   )
 }
 
-function Tags({ t }) {
+// `outside`: o selo de fora dos totais (desligado numa lista só de extraordinários)
+function Tags({ t, outside }) {
   return (
     <>
       {t.status === 'PENDING' && <Badge variant="outline" className="font-normal">pendente</Badge>}
-      {OUTSIDE[t.kind] && (
+      {outside && OUTSIDE[t.kind] && (
         <Badge variant="secondary" className="font-normal" title={OUTSIDE[t.kind].hint}>{OUTSIDE[t.kind].label}</Badge>
       )}
     </>
@@ -185,16 +186,22 @@ function useHideTransfers() {
 const NO_CATEGORIES = []
 // Os filtros ficam no painel (`filters`/`onFiltersChange`), que os muda também ao
 // clicar numa barra de "Despesas por categoria"
+// `outsideToggle`: interruptor de ocultar o que fica fora dos totais, e essas linhas
+// esmaecidas (a visão mensal). Desligado numa lista só de extraordinários (Patrimônio).
+// `withYear`: a data com o ano (lista de vários meses).
+const dayText = (date, withYear) => (withYear ? `${dateShort(date).slice(0, 6)}${date.slice(2, 4)}` : dateShort(date).slice(0, 5))
 export default memo(function TransactionList({ transactions, categories = NO_CATEGORIES, onChanged, editable = false,
-  filters, onFiltersChange }) {
+  filters, onFiltersChange, outsideToggle = true, withYear = false }) {
   // Só o layout da tela atual é montado (tabela ou lista do celular): centenas de
   // linhas em dobro deixavam a troca de mês lenta
   const wide = useMediaQuery('(min-width: 768px)')
   const [hideTransfers, setHideTransfers] = useHideTransfers()
-  const movementCount = useMemo(() => transactions.filter(isMovement).length, [transactions])
+  const dim = (t) => outsideToggle && isMovement(t)
+  const movementCount = useMemo(
+    () => (outsideToggle ? transactions.filter(isMovement).length : 0), [transactions, outsideToggle])
   const visible = useMemo(
-    () => (hideTransfers ? transactions.filter((t) => !isMovement(t)) : transactions),
-    [transactions, hideTransfers])
+    () => (outsideToggle && hideTransfers ? transactions.filter((t) => !isMovement(t)) : transactions),
+    [transactions, hideTransfers, outsideToggle])
   const [query, setQuery] = useState('')
   // Enquanto um filtro ou a busca está em uso, a área dos resultados mantém a altura
   // que tinha: a lista é o fim da página, e encolher a cada letra fazia o navegador
@@ -258,14 +265,14 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
   }, [sorted, byDate])
   const mobileRow = (t, showDate) => (
     <li key={t.id} onClick={openRow(t)}
-      className={cn('flex cursor-pointer items-start justify-between gap-3 py-2.5', isMovement(t) && 'opacity-60')}>
+      className={cn('flex cursor-pointer items-start justify-between gap-3 py-2.5', dim(t) && 'opacity-60')}>
       <div className="min-w-0">
         <DetailButton t={t} onOpen={setOpened} className="block w-full truncate text-sm font-medium" />
         <p className="truncate text-xs text-muted-foreground">
-          {showDate && <span className="tabular">{dateShort(t.date).slice(0, 5)} · </span>}
+          {showDate && <span className="tabular">{dayText(t.date, withYear)} · </span>}
           <CategoryPicker t={t} categories={categories} onChanged={onChanged} editable={editable} hint={ruleHint(t)} /> · {accountText(t)}
           {t.status === 'PENDING' && <> · <span className="text-foreground/70">pendente</span></>}
-          {OUTSIDE[t.kind] && <> · {OUTSIDE[t.kind].label}</>}
+          {outsideToggle && OUTSIDE[t.kind] && <> · {OUTSIDE[t.kind].label}</>}
         </p>
       </div>
       <Amount t={t} className="text-sm" />
@@ -320,7 +327,7 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
       <div className="space-y-5">
         {byDay.map(([day, items]) => (
           <section key={day}>
-            <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{dayHeader(day)}</h3>
+            <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{dayHeader(day, withYear)}</h3>
             <ul className="divide-y">{items.map((t) => mobileRow(t, false))}</ul>
           </section>
         ))}
@@ -352,12 +359,14 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
             </TableHeader>
             <TableBody>
               {sorted.map((t) => (
-                <TableRow key={t.id} onClick={openRow(t)} className={cn('cursor-pointer', isMovement(t) && 'text-muted-foreground')}>
-                  <TableCell className="tabular text-muted-foreground">{dateShort(t.date).slice(0, 5)}</TableCell>
+                <TableRow key={t.id} onClick={openRow(t)} className={cn('cursor-pointer', dim(t) && 'text-muted-foreground')}>
+                  <TableCell className="tabular text-muted-foreground">
+                    {dayText(t.date, withYear)}
+                  </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <DetailButton t={t} onOpen={setOpened} className="truncate" />
-                      <Tags t={t} />
+                      <Tags t={t} outside={outsideToggle} />
                     </div>
                   </TableCell>
                   <TableCell className="truncate text-muted-foreground">

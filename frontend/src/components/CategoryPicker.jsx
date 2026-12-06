@@ -6,15 +6,12 @@ import { cn } from '@/lib/utils'
 import { api } from '../api'
 import { categoryPt } from '../format'
 
-// Extraordinário fica sempre na lista, mesmo sem uso: é como um valor sai da visão mensal
-const ALWAYS = ['Extraordinary']
-
-// Opções: as categorias com transação no perfil (GET /api/categories) e as de ALWAYS, uma
-// por rótulo em português (ex.: Automotive e Gas stations = Carro). Outra categoria pode
-// ser criada digitando o nome.
+// Opções: as categorias com transação no perfil (GET /api/categories), uma por rótulo
+// em português (ex.: Automotive e Gas stations = Carro). Outra categoria pode ser
+// criada digitando o nome.
 function buildOptions(used) {
   const byLabel = new Map()
-  for (const value of [...used, ...ALWAYS]) {
+  for (const value of used) {
     const label = categoryPt(value)
     if (!byLabel.has(label)) byLabel.set(label, value)
   }

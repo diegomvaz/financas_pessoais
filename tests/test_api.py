@@ -64,6 +64,12 @@ class FakePluggy:
             {"id": f"card-{item_id}", "itemId": item_id, "type": "CREDIT", "name": "Cartão", "balance": 180.0},
         ]
 
+    def get_investments(self, item_id):
+        return [{"id": f"inv-{item_id}-1", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB",
+                 "balance": 2500.0, "status": "ACTIVE"},
+                {"id": f"inv-{item_id}-2", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB resgatado",
+                 "balance": 0, "status": "TOTAL_WITHDRAWAL"}]
+
     def get_transactions(self, account_id, date_from=None, date_to=None):
         def tx(n, amount, type_, category):
             return {"id": f"{account_id}-{n}", "accountId": account_id, "date": "2026-11-10T12:00:00.000Z",
@@ -207,6 +213,14 @@ def test_connect_token_and_sync(client):
     assert results[0]["new"] == 0  # já estavam todas salvas
 
 
+def test_sync_keeps_investments_when_their_call_fails(client, monkeypatch):
+    def fail(self, item_id):
+        raise http_error(403)
+    monkeypatch.setattr(FakePluggy, "get_investments", fail)
+    assert post(client, "/api/sync", "pessoal").status_code == 200
+    assert get(client, "/api/wealth?month=2026-11", "pessoal").json["netWorth"]["investments"] == 2500.0
+
+
 def test_bank_update_flow(client):
     started = post(client, "/api/bank-update", "pessoal").json["results"]
     assert [(r["item"], r["status"]) for r in started] == [(PERSONAL_ITEM, "UPDATING")]
@@ -262,25 +276,45 @@ def test_change_transaction_category_and_restore(client):
 
 
 def test_extraordinary_leaves_monthly_view_and_goes_to_wealth(client):
-    tx_id = f"acc-{PERSONAL_ITEM}-2"  # mercado de 300 na conta, vira "compra de carro"
-    path = f"/api/transactions/{tx_id}/category"
-    assert put(client, path, "pessoal", {"category": "Extraordinary"}).status_code == 200
+    tx_id = f"acc-{PERSONAL_ITEM}-2"  # mercado de 300 na conta, marcado como extraordinário
+    path = f"/api/transactions/{tx_id}/extraordinary"
+    assert put(client, path, "pessoal", {"extraordinary": True}).status_code == 200
     try:
         d = get(client, "/api/dashboard?month=2026-11", "pessoal").json
         assert d["summary"]["expenses"] == 180.0 and d["summary"]["extraordinary"] == 300.0
         assert d["series"][-1]["expenses"] == 180.0
         by_id = {t["id"]: t for t in get(client, "/api/transactions?month=2026-11", "pessoal").json["transactions"]}
-        assert by_id[tx_id]["kind"] == "extraordinary"
+        assert by_id[tx_id]["kind"] == "extraordinary" and by_id[tx_id]["extraordinary"] is True
+        assert by_id[tx_id]["category"] == "Groceries"  # a categoria continua
+        assert get(client, f"/api/transactions/{tx_id}", "pessoal").json["extraordinary"] is True
 
         w = get(client, "/api/wealth?month=2026-11", "pessoal").json
         assert w["month"] == "2026-11" and len(w["series"]) == 12 and w["series"][0]["month"] == "2025-12"
         nov = w["series"][-1]
         assert nov == {"month": "2026-11", "income": 5000.0, "expenses": 180.0, "result": 4820.0,
                        "invested": 1500.0, "extraordinary": 300.0, "free": 3020.0}
-        assert w["series"][0]["result"] == 0 and w["bankBalance"] == 1000.0
-        assert [t["id"] for t in w["extraordinary"]] == [tx_id]
+        assert w["series"][0]["result"] == 0
+        # investimentos 2500 + conta 1000; a fatura do cartão não entra; o CDB zerado fica de fora
+        net = w["netWorth"]
+        assert (net["investments"], net["accounts"], net["total"]) == (2500.0, 1000.0, 3500.0)
+        assert [(x["kind"], x["name"], x["balance"]) for x in net["items"]] == [
+            ("investment", "CDB", 2500.0), ("account", "Conta", 1000.0)]
+        assert net["items"][0]["type"] == "Renda fixa" and net["items"][0]["institution"] == "Conta"
+        assert [(t["id"], t["category"]) for t in w["extraordinary"]] == [(tx_id, "Groceries")]
     finally:
-        put(client, path, "pessoal", {"category": None})
+        put(client, path, "pessoal", {"extraordinary": False})
+    assert get(client, "/api/dashboard?month=2026-11", "pessoal").json["summary"]["expenses"] == 480.0
+
+
+def test_extraordinary_checks_input_profile_and_demo(client):
+    tx_id = f"acc-{PERSONAL_ITEM}-2"
+    path = f"/api/transactions/{tx_id}/extraordinary"
+    assert put(client, path, "pessoal", {"extraordinary": "sim"}).status_code == 400
+    assert put(client, "/api/transactions/nao-existe/extraordinary", "pessoal", {"extraordinary": True}).status_code == 404
+    # transação da demo pelo perfil pessoal: não é dele
+    assert put(client, f"/api/transactions/acc-{DEMO_ITEM}-2/extraordinary", "pessoal",
+               {"extraordinary": True}).status_code == 404
+    assert put(client, path, "demo", {"extraordinary": True}).status_code == 403  # demo é só leitura
 
 
 def test_wealth_checks_profile(client):

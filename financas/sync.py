@@ -51,7 +51,7 @@ def client_for(profile: Profile) -> PluggyClient:
 
 def sync_item(conn: sqlite3.Connection, pluggy: PluggyClient, profile: Profile, item_id: str,
               full: bool = False) -> dict:
-    """Baixa um item (conexão bancária) e grava contas e transações."""
+    """Baixa um item (conexão bancária) e grava contas, transações e investimentos."""
     item = pluggy.get_item(item_id)
     accounts = pluggy.get_accounts(item_id)
     summary = {"item": item_id, "connector": (item.get("connector") or {}).get("name"),
@@ -65,6 +65,12 @@ def sync_item(conn: sqlite3.Connection, pluggy: PluggyClient, profile: Profile, 
         if last:
             date_from = (date.fromisoformat(last[:10]) - timedelta(days=RESYNC_DAYS)).isoformat()
         fetched.append((acc, pluggy.get_transactions(acc["id"], date_from=date_from), date_from))
+    # Investimentos: uma falha aqui (ex.: conector sem investimentos) não impede o resto
+    try:
+        investments = pluggy.get_investments(item_id)
+    except requests.RequestException as e:
+        log.warning("investimentos do item %s: %s", item_id, e)
+        investments = None
 
     count_sql = "SELECT COUNT(*) FROM transactions t JOIN accounts a ON a.id = t.account_id WHERE a.item_id = ?"
     with db.transaction(conn, immediate=True):
@@ -75,6 +81,8 @@ def sync_item(conn: sqlite3.Connection, pluggy: PluggyClient, profile: Profile, 
             db.upsert_transactions(conn, txs)
             summary["accounts"].append({"name": acc.get("name"), "transactions": len(txs),
                                         "since": date_from})
+        if investments is not None:
+            db.replace_investments(conn, item_id, investments)
         summary["new"] = conn.execute(count_sql, (item_id,)).fetchone()[0] - before
     # Contas novas podem completar pares de transferência com as já existentes
     transfers.match_transfers(conn, profile.id)

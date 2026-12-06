@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
-import { Landmark, PiggyBank, Sparkles, TrendingUp, Wallet } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Landmark, PiggyBank, Sparkles, TrendingUp } from 'lucide-react'
 import { api } from '../api'
+import CategoryBars from '../components/CategoryBars'
 import Stat from '../components/Stat'
+import TransactionList from '../components/TransactionList'
 import WealthChart from '../components/WealthChart'
-import { dateShort, money, monthShort, monthTitle } from '../format'
-import { accountText } from '../transactions'
+import { EMPTY_FILTERS } from '../filters'
+import { money, monthShort, monthTitle } from '../format'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -19,14 +22,39 @@ const signed = (v) => `${v >= 0 ? '+' : '−'} ${money(Math.abs(v))}`
  * cada mês (receitas − despesas da visão mensal) foi economizado, investido, gasto em
  * algo extraordinário (carro, imóvel, empréstimo) ou ficou em conta (a sobra).
  */
-export default function Wealth() {
+export default function Wealth({ profile }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [table, setTable] = useState(false)
+  const [categories, setCategories] = useState([])
+  const [reload, setReload] = useState(0)
+  const refresh = useCallback(() => setReload((n) => n + 1), [])
+  const [filters, setFilters] = useState(EMPTY_FILTERS)
+  const txCard = useRef(null)
+  const filterCategory = useCallback((label) => {
+    setFilters((f) => {
+      const only = f.categories.length === 1 && f.categories[0] === label
+      return { ...f, categories: only ? [] : [label] }  // clicar de novo tira o filtro
+    })
+    txCard.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [])
 
   useEffect(() => {
     api.get('/api/wealth').then(setData).catch((e) => setError(e.message))
-  }, [])
+    api.get('/api/categories').then((c) => setCategories(c.categories)).catch(() => {})
+  }, [reload])
+
+  // Extraordinários por categoria, com sinal (o fluxo: + entrou, − saiu)
+  const byCategory = useMemo(() => {
+    const groups = new Map()
+    for (const t of data?.extraordinary ?? []) {
+      const g = groups.get(t.category) ?? { category: t.category, total: 0, count: 0 }
+      g.total += t.flow
+      g.count += 1
+      groups.set(t.category, g)
+    }
+    return [...groups.values()]
+  }, [data])
 
   if (error) return <p className="text-negative">{error}</p>
   if (!data) return <WealthSkeleton />
@@ -36,7 +64,7 @@ export default function Wealth() {
   const saved = sum(series, 'result')
   const invested = sum(series, 'invested')
   const extra = sum(series, 'extraordinary')
-  const free = sum(series, 'free')
+  const net = data.netWorth
 
   return (
     <>
@@ -52,15 +80,39 @@ export default function Wealth() {
       </div>
 
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Stat icon={Landmark} label="Patrimônio hoje" value={money(net.total)}
+          valueClass={net.total < 0 ? 'text-negative' : undefined}
+          note={<>
+            <span className="block">investimentos {money(net.investments)}</span>
+            <span className="block">+ contas {money(net.accounts)}</span>
+          </>} />
         <Stat icon={PiggyBank} iconClass="text-[var(--saved)]" label="Economizado" value={signed(saved)}
           valueClass={saved >= 0 ? 'text-positive' : 'text-negative'} note="receitas − despesas da visão mensal" />
-        <Stat icon={TrendingUp} iconClass="text-[var(--invested)]" label="Investido" value={signed(invested)}
-          note={invested >= 0 ? 'aplicado − resgatado' : 'resgatou mais do que aplicou'} />
         <Stat icon={Sparkles} iconClass="text-[var(--extraordinary)]" label="Extraordinário" value={money(Math.abs(extra))}
           note={extra >= 0 ? 'saídas − entradas extraordinárias' : 'entrou mais do que saiu'} />
-        <Stat icon={Wallet} label="Sobra em conta" value={signed(free)} valueClass={free < 0 ? 'text-negative' : undefined}
-          note={<>economizado − investido − extraordinário
-            <span className="mt-0.5 block"><Landmark className="mr-1 inline size-3" aria-hidden="true" />saldo hoje: {money(data.bankBalance)}</span></>} />
+        <Stat icon={TrendingUp} iconClass="text-[var(--invested)]" label="Resultado do ano" value={signed(invested + extra)}
+          note={<>
+            <span className="block">investido {signed(invested)}</span>
+            <span className="block">+ extraordinário {signed(extra)}</span>
+          </>} />
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Composição do patrimônio</CardTitle>
+            <CardDescription>Hoje, por aplicação e conta · sem bens, dívidas e faturas a pagar</CardDescription>
+          </CardHeader>
+          <CardContent><Composition items={net.items} total={net.total} /></CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Extraordinários por categoria</CardTitle>
+            <CardDescription>{monthShort(first)} a {monthShort(data.month)} · + entrou, − saiu</CardDescription>
+          </CardHeader>
+          <CardContent><CategoryBars categories={byCategory} selected={filters.categories} onSelect={filterCategory}
+            signed empty="Nenhuma transação extraordinária no período." /></CardContent>
+        </Card>
       </section>
 
       <Card>
@@ -79,17 +131,22 @@ export default function Wealth() {
         </CardContent>
       </Card>
 
-      <Card>
+      {/* overflow-clip: o cabeçalho da tabela gruda no topo da página, como no Painel */}
+      <Card ref={txCard} className="scroll-mt-4 overflow-clip">
         <CardHeader>
-          <CardTitle>Extraordinários</CardTitle>
+          <CardTitle>Transações extraordinárias</CardTitle>
           <CardDescription>
-            Transações na categoria Extraordinário, de {monthTitle(first).toLowerCase()} a {monthTitle(data.month).toLowerCase()}
+            De {monthTitle(first).toLowerCase()} a {monthTitle(data.month).toLowerCase()}
           </CardDescription>
+          <CardAction><Badge variant="secondary" className="tabular">{extraordinary.length}</Badge></CardAction>
         </CardHeader>
         <CardContent>
-          {extraordinary.length ? <ExtraordinaryList items={extraordinary} /> : (
+          {extraordinary.length ? (
+            <TransactionList transactions={extraordinary} categories={categories} editable={!profile.readOnly}
+              onChanged={refresh} filters={filters} onFiltersChange={setFilters} outsideToggle={false} withYear />
+          ) : (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              Nenhuma ainda. No Painel, troque a categoria de um valor grande e pontual para “Extraordinário”.
+              Nenhuma ainda. No Painel, abra os detalhes de um valor grande e pontual e ligue “Extraordinário”.
             </p>
           )}
         </CardContent>
@@ -127,23 +184,51 @@ function MonthsTable({ series }) {
   )
 }
 
-function ExtraordinaryList({ items }) {
+// Subtipos da Pluggy, para a linha de detalhe de cada aplicação ou conta
+const SUBTYPE = {
+  TREASURY: 'Tesouro Direto', CDB: 'CDB', LCI: 'LCI', LCA: 'LCA', LC: 'LC', CRI: 'CRI', CRA: 'CRA',
+  DEBENTURE: 'Debênture', REAL_ESTATE_FUND: 'Fundo imobiliário', STOCK: 'Ações', BDR: 'BDR',
+  CHECKING_ACCOUNT: 'Conta corrente', SAVINGS_ACCOUNT: 'Poupança',
+}
+const monthYear = (iso) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`
+
+// Composição do patrimônio: cada aplicação e conta, com a barra proporcional à maior,
+// o valor e a % do total. Aplicação em roxo (a cor de Investido), conta em cinza; o
+// tipo vem escrito na linha de detalhe, então a cor não é a única pista.
+function Composition({ items, total }) {
+  if (!items.length) return <p className="py-6 text-center text-sm text-muted-foreground">Nenhum saldo ainda.</p>
+  const max = Math.max(...items.map((x) => x.balance))
   return (
-    <ul className="divide-y">
-      {items.map((t) => (
-        <li key={t.id} className="flex items-start justify-between gap-3 py-2.5">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium" title={t.description}>{t.description}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              <span className="tabular">{dateShort(t.date)}</span> · {accountText(t)}
-            </p>
+    <div className="space-y-3">
+      {items.map((x, i) => {
+        const detail = [SUBTYPE[x.subtype] ?? x.type, x.institution,
+          x.due_date && `vence ${monthYear(x.due_date)}`].filter(Boolean)
+        const gain = x.applied ? x.balance - x.applied : null
+        return (
+          <div key={`${x.kind}-${x.name}-${i}`}>
+            <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
+              <span className="min-w-0">
+                <span className="block truncate font-medium" title={x.name}>{x.name}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {detail.join(' · ')}
+                  {gain != null && <> · aplicado {money(x.applied)} ({gain >= 0 ? '+' : '−'} {money(Math.abs(gain))})</>}
+                </span>
+              </span>
+              <span className="shrink-0 tabular">
+                <span className="font-medium">{money(x.balance)}</span>
+                <span className="ml-1.5 inline-block w-9 text-right text-xs text-muted-foreground">
+                  {total > 0 ? Math.round((x.balance / total) * 100) : 0}%
+                </span>
+              </span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-muted">
+              <div className={cn('h-full rounded-full', x.kind === 'investment' ? 'bg-[var(--invested)]' : 'bg-muted-foreground/50')}
+                style={{ width: `${Math.max(0, (x.balance / max) * 100)}%` }} />
+            </div>
           </div>
-          <span className={cn('tabular text-sm font-medium whitespace-nowrap', t.flow > 0 && 'text-positive')}>
-            {t.flow > 0 ? '+' : '−'} {money(Math.abs(t.flow))}
-          </span>
-        </li>
-      ))}
-    </ul>
+        )
+      })}
+    </div>
   )
 }
 

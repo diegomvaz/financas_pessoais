@@ -67,6 +67,8 @@ demonstração (pública).
 
 ```
 items 1───n accounts 1───n transactions
+  │
+  └───n investments
 ```
 
 | Tabela | Conteúdo |
@@ -74,13 +76,15 @@ items 1───n accounts 1───n transactions
 | `items` | uma conexão bancária na Pluggy (`id` = Item ID), o perfil dono (`profile`), status e erro do último sync |
 | `accounts` | contas do item: tipo (`BANK`, `CREDIT`...), nome, saldo |
 | `transactions` | data, descrição, valor, categoria, status e o JSON completo da Pluggy (`raw`) |
+| `investments` | investimentos do item (`GET /investments`): tipo, nome, saldo, status e o `raw`; trocados por inteiro a cada sync |
 
 - Cada item pertence a um só perfil. Um Item ID que já está em outro perfil é recusado (409).
 - As exclusões são em cascata: remover um item apaga suas contas e transações.
-- A versão do schema fica em `PRAGMA user_version` (atual: 5). As migrações
-  2 → 3 → 4 → 5 só adicionam o que falta: as colunas `transfer_pair`, `user_category`
+- A versão do schema fica em `PRAGMA user_version` (atual: 7). As migrações
+  2 → 3 → 4 → 5 → 6 → 7 só adicionam o que falta: as colunas `transfer_pair`, `user_category`
   e `card_number` (final do cartão, preenchido a partir do `raw` na migração), a
-  tabela `category_rules` e a coluna `category_rules.kind`. Bancos mais antigos são recriados, porque
+  tabela `category_rules`, a coluna `category_rules.kind` e as tabelas `investments` e `extraordinary` (a 7 também
+  converte a antiga categoria Extraordinário em marcação). Bancos mais antigos são recriados, porque
   os dados são só um cache da Pluggy e voltam no próximo sync.
 
 ## Sincronização
@@ -92,6 +96,8 @@ antigo responde 410 para aplicações criadas a partir de junho de 2026.
 - **Depois**: baixa de novo a partir da última transação salva menos 30 dias.
   Isso pega transações novas e as pendentes que mudaram.
 - As gravações usam upsert pelo `id` da Pluggy, então rodar várias vezes não duplica nada.
+- Os investimentos de cada conexão são baixados inteiros a cada sync e substituem os
+  anteriores. Se essa consulta falhar, o resto do sync segue e os saldos salvos ficam.
 - As chamadas à Pluggy acontecem fora da transação do SQLite, para não segurar o
   lock de escrita enquanto espera a rede.
 - As conexões feitas no Meu Pluggy são atualizadas pela própria Pluggy a cada 24h;
@@ -140,7 +146,7 @@ pendente cancelada) continua no banco local.
   `match` = id da transação; vence todas as outras), "descrição contém X →
   categoria Y" e "cartão final 1234 → categoria Y". O painel troca a categoria
   com `PUT /api/transactions/<id>/category` (`{"category": null}` volta à
-  automática) e lista as opções com `GET /api/categories` (só as categorias com ao menos uma transação, mais Extraordinário; outra pode ser criada digitando o nome); a transação vem com
+  automática) e lista as opções com `GET /api/categories` (só as categorias com ao menos uma transação; outra pode ser criada digitando o nome); a transação vem com
   `category_source` (`manual`, `rule` ou `pluggy`). A de
   cartão serve para cartões virtuais criados por tipo de gasto: o final vem em
   `creditCardMetadata.cardNumber` e fica em `transactions.card_number`. Ela vale
@@ -194,18 +200,29 @@ pendente cancelada) continua no banco local.
   "resgatados", no cartão Resultado), e a lista marca essas linhas como
   "investimento". Rendimentos e dividendos continuam como receita. A lista de
   categorias está em `financas/reports.py` (`INVESTMENT_CATEGORIES`).
-- **Extraordinário fica fora da visão mensal**: categoria sua (`Extraordinary`, em
-  `reports.EXTRAORDINARY_CATEGORIES`; não vem da Pluggy) para valores grandes e
-  pontuais, como compra de carro ou imóvel e quitação de empréstimo. Fica fora de
-  receitas, despesas, categorias e média; o resumo do mês traz `extraordinary`
-  (saídas − entradas), que o cartão Resultado mostra à parte, e a lista marca a linha
-  com `kind = 'extraordinary'`. Escolhida na lista como qualquer categoria.
+- **Extraordinário fica fora da visão mensal**: marcação sua, à parte da categoria
+  (tabela `extraordinary`, por perfil e id da transação, sem chave estrangeira, como
+  as regras), para valores grandes e pontuais, como compra de carro ou imóvel e
+  quitação de empréstimo. A transação marcada mantém a categoria e fica fora de
+  receitas, despesas, categorias e média; a marcação vence as outras classificações
+  (um investimento marcado conta só como extraordinário). O resumo do mês traz
+  `extraordinary` (saídas − entradas), que o cartão Resultado mostra à parte; a lista
+  traz `extraordinary` (true/false) e `kind = 'extraordinary'`. Liga e desliga no
+  modal de detalhes, com `PUT /api/transactions/<id>/extraordinary`
+  (`{"extraordinary": true}`). Até a versão 6 do schema era uma categoria
+  (`Extraordinary`); a migração 7 transformou essas escolhas em marcações, e as
+  transações voltaram à categoria automática.
 - **Patrimônio** (`reports.wealth`, `GET /api/wealth?month=AAAA-MM`): os 12 meses
   até o mês pedido (padrão: o atual). Por mês: `income` e `expenses` da visão mensal
   (receitas do mês, não a média), `result` = receitas − despesas, `invested`
   (aplicado − resgatado), `extraordinary` (saídas − entradas) e `free` = result −
-  invested − extraordinary, a sobra em conta. Traz também `bankBalance` e as
-  transações extraordinárias do período. A sobra é aproximada: compras no cartão
+  invested − extraordinary, a sobra em conta. Traz também as transações
+  extraordinárias do período (com a categoria de cada uma) e `netWorth`
+  (`reports.net_worth`): o patrimônio de agora, investimentos + contas `BANK`, com a
+  composição em `items` (cada aplicação, as de mesmo nome na mesma conexão somadas,
+  e cada conta; saldo, valor aplicado e vencimento quando a Pluggy informa; sem os
+  zerados). A fatura dos cartões não entra (é gasto ainda a pagar), nem bens e dívidas
+  de empréstimo. A sobra é aproximada: compras no cartão
   contam no mês da compra, e a conta paga a fatura depois.
 - **Pagamento de fatura não é despesa**: a categoria `Credit card payment` fica
   fora dos totais e das categorias, porque os gastos já aparecem um a um no

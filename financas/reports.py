@@ -15,10 +15,6 @@ EXCLUDED_CATEGORIES = ("Credit card payment",)
 INVESTMENT_CATEGORIES = ("Investments", "Automatic investment", "Fixed income", "Mutual funds",
                          "Variable income", "Margin", "Pension")
 
-# Extraordinário: categoria sua (não vem da Pluggy) para valores grandes e pontuais,
-# como compra de carro ou imóvel e quitação de empréstimo. Fica fora da visão mensal
-# (receitas, despesas, média) e aparece na visão de patrimônio. Saída ou entrada.
-EXTRAORDINARY_CATEGORIES = ("Extraordinary",)
 
 
 def _sql_list(values: tuple[str, ...]) -> str:
@@ -36,8 +32,14 @@ _IS_INTERNAL = (f"({_CATEGORY} IN ({_sql_list(EXCLUDED_CATEGORIES)}) OR EXISTS (
                 f" AND bp.category IN ({_sql_list(EXCLUDED_CATEGORIES)})))")
 # Transferência entre suas contas conectadas (par encontrado em transfers.py)
 _IS_OWN_TRANSFER = "t.transfer_pair IS NOT NULL"
-_IS_INVESTMENT = f"{_CATEGORY} IN ({_sql_list(INVESTMENT_CATEGORIES)})"
-_IS_EXTRAORDINARY = f"{_CATEGORY} IN ({_sql_list(EXTRAORDINARY_CATEGORIES)})"
+# Extraordinário: marcação sua (tabela extraordinary), à parte da categoria, para
+# valores grandes e pontuais, como compra de carro ou imóvel e quitação de empréstimo.
+# Fica fora da visão mensal (receitas, despesas, média) e aparece na de patrimônio.
+# Saída ou entrada. A transação marcada mantém a categoria, e a marcação vence as
+# demais classificações (um investimento marcado conta só como extraordinário).
+_IS_EXTRAORDINARY = ("EXISTS (SELECT 1 FROM extraordinary x"
+                     " WHERE x.transaction_id = t.id AND x.profile = i.profile)")
+_IS_INVESTMENT = f"({_CATEGORY} IN ({_sql_list(INVESTMENT_CATEGORIES)}) AND NOT {_IS_EXTRAORDINARY})"
 # Entra nos totais de receita e despesa
 _EXCLUDED_SQL = f"NOT ({_IS_OWN_TRANSFER} OR {_IS_INTERNAL} OR {_IS_INVESTMENT} OR {_IS_EXTRAORDINARY})"
 
@@ -167,6 +169,50 @@ def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: i
     ]
 
 
+INVESTMENT_TYPES = {"FIXED_INCOME": "Renda fixa", "EQUITY": "Renda variável", "MUTUAL_FUND": "Fundo",
+                    "SECURITY": "Previdência", "ETF": "ETF", "COE": "COE"}
+
+
+def net_worth(conn: sqlite3.Connection, profile: str) -> dict:
+    """Patrimônio atual: investimentos + saldo das contas bancárias, e a composição.
+
+    É o patrimônio financeiro do que está conectado: bens (imóvel, carro) e dívidas
+    de empréstimo e financiamento não entram, nem a fatura dos cartões (gasto ainda a
+    pagar). `items`: cada aplicação (as de mesmo nome na mesma conexão somadas, como
+    os vários CDBs de um cofrinho) e cada conta, do maior para o menor saldo; ficam de
+    fora os zerados. `applied`: o valor aplicado, quando a Pluggy informa.
+    """
+    # Nome do banco de cada conexão: a conta corrente dela (o conector é "MeuPluggy")
+    bank = {r["item_id"]: r["name"] for r in conn.execute(
+        """SELECT a.item_id, MIN(a.name) AS name FROM accounts a JOIN items i ON i.id = a.item_id
+           WHERE i.profile = ? AND a.type = 'BANK' GROUP BY a.item_id""", (profile,))}
+    items = []
+    for r in conn.execute(
+        """SELECT v.item_id, v.name, v.type, v.subtype, SUM(v.balance) AS balance,
+                  -- só os que ainda têm saldo: os resgatados não contam no aplicado nem no vencimento
+                  SUM(CASE WHEN v.balance > 0 THEN json_extract(v.raw, '$.amountOriginal') END) AS applied,
+                  MIN(CASE WHEN v.balance > 0 THEN json_extract(v.raw, '$.dueDate') END) AS due_date
+           FROM investments v JOIN items i ON i.id = v.item_id
+           WHERE i.profile = ? GROUP BY v.item_id, v.name, v.type, v.subtype""",
+        (profile,),
+    ):
+        if round(r["balance"] or 0, 2) > 0:
+            items.append({"kind": "investment", "name": r["name"], "type": INVESTMENT_TYPES.get(r["type"], r["type"]),
+                          "subtype": r["subtype"], "institution": bank.get(r["item_id"]),
+                          "balance": round(r["balance"], 2),
+                          "applied": round(r["applied"], 2) if r["applied"] else None,
+                          "due_date": (r["due_date"] or "")[:10] or None})
+    for a in accounts(conn, profile):
+        if a["type"] == "BANK" and round(a["balance"] or 0, 2) != 0:
+            items.append({"kind": "account", "name": a["name"], "type": "Conta", "subtype": a["subtype"],
+                          "institution": None, "balance": round(a["balance"], 2), "applied": None, "due_date": None})
+    items.sort(key=lambda x: -x["balance"])
+    invested = sum(x["balance"] for x in items if x["kind"] == "investment")
+    in_accounts = sum(x["balance"] for x in items if x["kind"] == "account")
+    return {"investments": round(invested, 2), "accounts": round(in_accounts, 2),
+            "total": round(invested + in_accounts, 2), "items": items}
+
+
 def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12) -> dict:
     """Visão de patrimônio: para onde foi o dinheiro em cada mês, até `until` (inclusive).
 
@@ -225,17 +271,18 @@ def _transaction_rows(conn: sqlite3.Connection, profile: str, where: str, params
                    CASE WHEN EXISTS (SELECT 1 FROM category_rules r WHERE r.kind = 'transaction'
                                      AND r.match = t.id AND r.profile = i.profile) THEN 'manual'
                         WHEN t.user_category IS NOT NULL THEN 'rule' ELSE 'pluggy' END AS category_source,
-                   CASE WHEN {_IS_INTERNAL} THEN 'internal'
+                   {_IS_EXTRAORDINARY} AS extraordinary,
+                   CASE WHEN {_IS_EXTRAORDINARY} THEN 'extraordinary'
+                        WHEN {_IS_INTERNAL} THEN 'internal'
                         WHEN {_IS_OWN_TRANSFER} THEN 'transfer'
-                        WHEN {_IS_INVESTMENT} THEN 'investment'
-                        WHEN {_IS_EXTRAORDINARY} THEN 'extraordinary' END AS kind
+                        WHEN {_IS_INVESTMENT} THEN 'investment' END AS kind
             {_USER_TX} AND {where}
             ORDER BY t.date DESC""",
         (profile, *params),
     ).fetchall()
-    # kind: 'transfer' (entre suas contas), 'internal' (pagamento de fatura),
-    # 'investment' e 'extraordinary' ficam fora dos totais da visão mensal
-    return [dict(r) for r in rows]
+    # kind: 'extraordinary', 'transfer' (entre suas contas), 'internal' (pagamento de
+    # fatura) e 'investment' ficam fora dos totais da visão mensal
+    return [{**dict(r), "extraordinary": bool(r["extraordinary"])} for r in rows]
 
 
 def transaction_detail(conn: sqlite3.Connection, profile: str, tx_id: str) -> dict | None:

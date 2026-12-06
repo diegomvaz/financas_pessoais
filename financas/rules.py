@@ -101,6 +101,19 @@ def set_transaction_category(conn: sqlite3.Connection, profile_id: str, transact
     apply_rules(conn, profile_id)
 
 
+def set_extraordinary(conn: sqlite3.Connection, profile_id: str, transaction_id: str, value: bool) -> None:
+    """Marca (ou desmarca) a transação como extraordinária; a categoria não muda."""
+    exists = conn.execute(f"SELECT 1 FROM transactions WHERE id = ? AND {_IN_PROFILE}",
+                          (transaction_id, profile_id)).fetchone()
+    if not exists:
+        raise LookupError("transação não encontrada")
+    if value:
+        conn.execute("INSERT OR IGNORE INTO extraordinary (profile, transaction_id, created_at) VALUES (?, ?, ?)",
+                     (profile_id, transaction_id, db.now()))
+    else:
+        conn.execute("DELETE FROM extraordinary WHERE profile = ? AND transaction_id = ?", (profile_id, transaction_id))
+
+
 def remove_rule(conn: sqlite3.Connection, profile_id: str, rule_id: int) -> bool:
     cur = conn.execute("DELETE FROM category_rules WHERE id = ? AND profile = ?", (rule_id, profile_id))
     apply_rules(conn, profile_id)

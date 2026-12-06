@@ -12,7 +12,7 @@ DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "financas.db
 def db_path() -> Path:
     return Path(os.getenv("DB_PATH") or DEFAULT_DB_PATH)
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 7
 
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS items (
@@ -60,6 +60,27 @@ SCHEMA = [
         match           TEXT NOT NULL,              -- trecho da descrição (sem diferenciar maiúsculas) ou final do cartão
         category        TEXT NOT NULL,
         created_at      TEXT NOT NULL
+    )""",
+    # Investimentos de cada conexão (GET /investments), trocados por inteiro a cada sync
+    """CREATE TABLE IF NOT EXISTS investments (
+        id              TEXT PRIMARY KEY,
+        item_id         TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+        type            TEXT,                       -- FIXED_INCOME, EQUITY, MUTUAL_FUND...
+        subtype         TEXT,                       -- CDB, TREASURY, REAL_ESTATE_FUND...
+        name            TEXT,
+        balance         REAL,                       -- saldo atual (bruto)
+        status          TEXT,                       -- ACTIVE, TOTAL_WITHDRAWAL...
+        raw             TEXT NOT NULL,              -- JSON completo da Pluggy
+        synced_at       TEXT NOT NULL
+    )""",
+    # Transações marcadas como extraordinárias (valores grandes e pontuais), à parte da
+    # categoria. Sem chave estrangeira, como as regras: a marcação sobrevive se as
+    # transações forem baixadas de novo.
+    """CREATE TABLE IF NOT EXISTS extraordinary (
+        profile         TEXT NOT NULL,
+        transaction_id  TEXT NOT NULL,
+        created_at      TEXT NOT NULL,
+        PRIMARY KEY (profile, transaction_id)
     )""",
     "CREATE INDEX IF NOT EXISTS idx_items_profile ON items(profile)",
     "CREATE INDEX IF NOT EXISTS idx_accounts_item ON accounts(item_id)",
@@ -111,11 +132,19 @@ def migrate(conn: sqlite3.Connection) -> None:
             _add_column(conn, "transactions", "transfer_pair", "TEXT")   # 3: transfers.py
             _add_column(conn, "transactions", "user_category", "TEXT")   # 4: rules.py
             added_card = _add_column(conn, "transactions", "card_number", "TEXT")  # 5
-            for stmt in SCHEMA:  # cria o que faltar (CREATE ... IF NOT EXISTS)
+            for stmt in SCHEMA:  # cria o que faltar (CREATE ... IF NOT EXISTS; 6: investments)
                 conn.execute(stmt)
             _add_column(conn, "category_rules", "kind", "TEXT NOT NULL DEFAULT 'description'")  # 5
             if added_card:
                 conn.execute("UPDATE transactions SET card_number = json_extract(raw, '$.creditCardMetadata.cardNumber')")
+            if version < 7:
+                # 7: Extraordinário deixa de ser categoria e vira marcação. A transação
+                # marcada volta à categoria automática (regras ou Pluggy)
+                conn.execute(
+                    """INSERT OR IGNORE INTO extraordinary (profile, transaction_id, created_at)
+                       SELECT profile, match, created_at FROM category_rules
+                       WHERE kind = 'transaction' AND category = 'Extraordinary'""")
+                conn.execute("DELETE FROM category_rules WHERE kind = 'transaction' AND category = 'Extraordinary'")
         else:
             # Versões antigas (0: usuário único; 1: multiusuário com tabela users).
             # Os dados são só um cache da Pluggy: recria e o sync baixa tudo de novo.
@@ -174,6 +203,18 @@ def upsert_transactions(conn: sqlite3.Connection, txs: list[dict]) -> int:
         ],
     )
     return len(txs)
+
+
+def replace_investments(conn: sqlite3.Connection, item_id: str, investments: list[dict]) -> None:
+    """Troca os investimentos do item pelos que a Pluggy mandou agora."""
+    ts = now()
+    conn.execute("DELETE FROM investments WHERE item_id = ?", (item_id,))
+    conn.executemany(
+        """INSERT INTO investments (id, item_id, type, subtype, name, balance, status, raw, synced_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        [(i["id"], item_id, i.get("type"), i.get("subtype"), i.get("name"), i.get("balance"),
+          i.get("status"), json.dumps(i, ensure_ascii=False), ts) for i in investments],
+    )
 
 
 def last_transaction_date(conn: sqlite3.Connection, account_id: str) -> str | None:

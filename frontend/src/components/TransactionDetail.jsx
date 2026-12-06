@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { api } from '../api'
 import { categoryPt, dateTime, dateWithWeekday, money } from '../format'
@@ -109,6 +110,9 @@ function Summary({ d, raw, moment, categories, editable, onChanged }) {
       ['Categoria', <CategoryPicker key="c" t={d} categories={categories} onChanged={onChanged} editable={editable} />],
       ['Origem da categoria', d.rule ? ruleText(d.rule) : 'Pluggy'],
       ['Categoria da Pluggy', d.category_source !== 'pluggy' && categoryPt(d.pluggy_category)],
+      ['Extraordinário', (editable || d.extraordinary) && (
+        <ExtraordinarySwitch key="x" d={d} editable={editable} onChanged={onChanged} />
+      )],
       ['Nos totais', OUTSIDE[d.kind]?.hint ?? (d.flow < 0 ? 'conta como despesa'
         : d.account_type === 'CREDIT' ? 'estorno ou crédito no cartão: abate as despesas' : 'conta como receita')],
       ['Situação', statusLabel(d.status)],
@@ -117,6 +121,34 @@ function Summary({ d, raw, moment, categories, editable, onChanged }) {
       ['Saldo após', raw.balance != null && money(raw.balance)],
       ['Moeda', raw.currencyCode && raw.currencyCode !== 'BRL' && raw.currencyCode],
     ]} />
+  )
+}
+
+// Marcação de extraordinário: à parte da categoria, tira a transação da visão mensal
+function ExtraordinarySwitch({ d, editable, onChanged }) {
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  if (!editable) return 'sim: fora da visão mensal, aparece em Patrimônio'
+  const change = async (value) => {
+    setSaving(true)
+    setError('')
+    try {
+      await api.put(`/api/transactions/${encodeURIComponent(d.id)}/extraordinary`, { extraordinary: value })
+      onChanged?.()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <Switch id="extraordinary" size="sm" checked={d.extraordinary} disabled={saving} onCheckedChange={change} />
+      <label htmlFor="extraordinary" className="cursor-pointer text-muted-foreground">
+        {d.extraordinary ? 'fora da visão mensal, aparece em Patrimônio' : 'valor grande e pontual (carro, imóvel, empréstimo)?'}
+      </label>
+      {error && <span className="text-negative">{error}</span>}
+    </span>
   )
 }
 

@@ -139,7 +139,7 @@ export default function App() {
       {/* key: remonta as páginas ao trocar de perfil, recarregando os dados */}
       <main key={profile.id} className={cn('mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8')}>
         {page === 'dashboard' && <Dashboard profile={profile} goToSettings={() => setPage('settings')} />}
-        {page === 'wealth' && <Wealth />}
+        {page === 'wealth' && <Wealth profile={profile} />}
         {page === 'settings' && <Settings profile={profile} />}
       </main>
     </div>
