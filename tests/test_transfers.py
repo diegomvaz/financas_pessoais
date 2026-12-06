@@ -1,5 +1,5 @@
 """Pareamento de transferências entre as suas contas (financas/transfers.py)."""
-from financas.transfers import find_pairs
+from financas.transfers import find_pairs, same_person
 
 
 def tx(id_, account, day, amount, category="Same person transfer"):
@@ -40,3 +40,45 @@ def test_each_transaction_pairs_once_closest_date_wins():
         tx("o2", "itau", 11, -1000.0),
     ]
     assert find_pairs(rows) == [("o1", "near"), ("o2", "far")]
+
+
+# --- documentos do pagador e do recebedor (paymentData da Pluggy) -------------------
+
+def pd(payer, receiver):
+    return {"payer": {"documentNumber": {"type": "CPF", "value": payer}},
+            "receiver": {"documentNumber": {"type": "CPF", "value": receiver}}}
+
+
+def test_same_person_from_payment_data():
+    assert same_person(pd("111.111.111-11", "11111111111")) is True  # compara só os dígitos
+    assert same_person(pd("111.111.111-11", "222.222.222-22")) is False
+    assert same_person({"payer": {"documentNumber": None}, "receiver": {}}) is None
+    assert same_person(None) is None
+
+
+def test_third_party_never_pairs_even_if_closer():
+    # Caso real: dois PIX de 5.000 saindo; o de 13/03 é para outra pessoa, o de 14/03
+    # é para você. A entrada em outra conta (13/03) tem de parear com o de 14/03.
+    rows = [
+        {**tx("terceiro", "itau", 13, -5000.0, "Transfer - PIX"), "same_person": False},
+        {**tx("meu", "itau", 14, -5000.0), "same_person": True},
+        {**tx("entrada", "nubank", 13, 5000.0), "same_person": True},
+    ]
+    assert find_pairs(rows) == [("meu", "entrada")]
+
+
+def test_confirmed_pair_beats_closer_unconfirmed():
+    rows = [
+        {**tx("sem-doc", "itau", 13, -5000.0, "Transfers"), "same_person": None},
+        {**tx("meu", "itau", 15, -5000.0, "Transfers"), "same_person": True},
+        {**tx("entrada", "nubank", 13, 5000.0), "same_person": True},
+    ]
+    assert find_pairs(rows) == [("meu", "entrada")]
+
+
+def test_confirmed_same_person_pairs_without_transfer_category():
+    rows = [
+        {**tx("o", "itau", 10, -300.0, "Investments"), "same_person": True},
+        {**tx("i", "nubank", 10, 300.0, "Same person transfer"), "same_person": True},
+    ]
+    assert find_pairs(rows) == [("o", "i")]

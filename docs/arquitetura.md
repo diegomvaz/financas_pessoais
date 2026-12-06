@@ -149,11 +149,18 @@ pendente cancelada) continua no banco local.
   ```
 - **Transferências entre suas contas conectadas não contam** (`financas/transfers.py`).
   O app forma pares: uma saída numa conta bancária e a entrada do mesmo valor, ao
-  centavo, em outra conta bancária do mesmo perfil, com até 3 dias de diferença. As
-  duas pontas precisam ter categoria de transferência na Pluggy. Os pares ficam em
-  `transactions.transfer_pair`, são recalculados a cada sync e aparecem na lista
-  como "entre suas contas". Uma transferência para terceiros, ou vinda de uma conta
-  que não está conectada, não tem par e continua contando.
+  centavo, em outra conta bancária do mesmo perfil, com até 3 dias de diferença.
+  Quem é dono de cada ponta vem do `paymentData` da Pluggy, que traz o CPF/CNPJ do
+  pagador e do recebedor (presente em PIX e TED):
+  - mesmo documento → é entre contas da mesma pessoa, e o par é confirmado;
+  - documentos diferentes → é com terceiros e nunca forma par;
+  - sem documentos → vale a categoria de transferência da Pluggy.
+
+  Os pares são escolhidos do melhor para o pior: primeiro os confirmados, depois
+  pela menor diferença de datas. Assim, um PIX para outra pessoa no mesmo valor e
+  no mesmo dia não "rouba" o par. Os pares ficam em `transactions.transfer_pair`,
+  são recalculados a cada sync e aparecem na lista como "entre suas contas". Uma
+  transferência sem par continua contando.
 - **Investimentos ficam fora de receitas e despesas**: aplicar (inclusive comprar
   cripto, que a Pluggy classifica como `Variable income`) e resgatar só mudam o
   dinheiro de lugar. O painel mostra à parte o saldo do mês ("R$ X investidos" ou
