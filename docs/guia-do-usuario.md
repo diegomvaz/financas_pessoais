@@ -76,6 +76,30 @@ o dinheiro só muda de lugar. Essas transações ficam fora dos totais, aparecem
 selo "investimento" e o cartão **Resultado** mostra quanto você investiu (ou resgatou)
 no mês. Rendimentos e dividendos contam como receita.
 
+**E valores grandes e pontuais?** Compra de carro ou imóvel, quitação de empréstimo
+e outros valores fora do comum distorcem o mês. Na lista de transações, troque a
+categoria para **Extraordinário**: a transação sai de receitas, despesas, gráfico e
+média, ganha o selo "extraordinário", e o cartão **Resultado** mostra o valor à parte.
+Ela continua visível na página **Patrimônio**. Vale para saídas e para entradas (por
+exemplo, o dinheiro de um empréstimo ou a venda de um carro).
+
+## Patrimônio
+
+A página **Patrimônio** mostra os últimos 12 meses (até o mês atual) de outro
+ângulo: para onde foi o resultado de cada mês.
+
+| Item | O que mostra |
+|---|---|
+| Economizado | receitas − despesas da visão mensal (com as receitas do mês, não a média) |
+| Investido | aplicado − resgatado |
+| Extraordinário | saídas − entradas na categoria Extraordinário |
+| Sobra em conta | economizado − investido − extraordinário: o que ficou (ou saiu) do dinheiro em conta |
+| Para onde foi o dinheiro | os três por mês, em gráfico ou tabela (com receitas, despesas e a sobra) |
+| Extraordinários | a lista das transações extraordinárias do período |
+
+A sobra é aproximada: uma compra no cartão conta no mês da compra, mas a conta só
+paga a fatura depois.
+
 **Escolhendo o mês.** Clique no nome do mês para ver a lista dos últimos 12 meses
 (o atual e os anteriores; a cada mês novo, o mais antigo sai). As setas ‹ › andam
 mês a mês e vão além da lista, até o mês mais antigo com dados. Meses já abertos e
@@ -94,8 +118,9 @@ os vizinhos do mês atual ficam guardados, então abrem na hora.
   categorias, contas ou valor (entradas, saídas, mínimo e máximo). No celular, os
   filtros ficam no botão **Filtros**. Os filtros ativos aparecem como etiquetas acima
   da lista.
-- **Ocultar transferências entre suas contas e pagamentos de fatura**: o interruptor
-  tira da lista as linhas que não contam nos totais. A escolha fica salva no navegador.
+- **Ocultar transferências entre suas contas, pagamentos de fatura e extraordinários**:
+  o interruptor tira essas linhas da lista (os investimentos continuam aparecendo).
+  A escolha fica salva no navegador.
 - **Conta e cartão**: compras no cartão mostram o final do cartão usado (ex.: "•• 1234"),
   o que separa os cartões virtuais.
 - **Detalhes**: clique numa transação (fora da categoria) para abrir os detalhes. Aparece

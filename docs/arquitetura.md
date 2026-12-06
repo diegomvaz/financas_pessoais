@@ -194,6 +194,19 @@ pendente cancelada) continua no banco local.
   "resgatados", no cartão Resultado), e a lista marca essas linhas como
   "investimento". Rendimentos e dividendos continuam como receita. A lista de
   categorias está em `financas/reports.py` (`INVESTMENT_CATEGORIES`).
+- **Extraordinário fica fora da visão mensal**: categoria sua (`Extraordinary`, em
+  `reports.EXTRAORDINARY_CATEGORIES`; não vem da Pluggy) para valores grandes e
+  pontuais, como compra de carro ou imóvel e quitação de empréstimo. Fica fora de
+  receitas, despesas, categorias e média; o resumo do mês traz `extraordinary`
+  (saídas − entradas), que o cartão Resultado mostra à parte, e a lista marca a linha
+  com `kind = 'extraordinary'`. Escolhida na lista como qualquer categoria.
+- **Patrimônio** (`reports.wealth`, `GET /api/wealth?month=AAAA-MM`): os 12 meses
+  até o mês pedido (padrão: o atual). Por mês: `income` e `expenses` da visão mensal
+  (receitas do mês, não a média), `result` = receitas − despesas, `invested`
+  (aplicado − resgatado), `extraordinary` (saídas − entradas) e `free` = result −
+  invested − extraordinary, a sobra em conta. Traz também `bankBalance` e as
+  transações extraordinárias do período. A sobra é aproximada: compras no cartão
+  contam no mês da compra, e a conta paga a fatura depois.
 - **Pagamento de fatura não é despesa**: a categoria `Credit card payment` fica
   fora dos totais e das categorias, porque os gastos já aparecem um a um no
   cartão. Na lista de transações, essas linhas aparecem esmaecidas. A lista de

@@ -237,6 +237,21 @@ def dashboard():
     }
 
 
+@app.get("/api/wealth")
+@with_profile
+def wealth():
+    """Visão de patrimônio: os 12 meses até o mês pedido (padrão: o atual)."""
+    conn, pid = get_db(), g.profile.id
+    month = month_param(conn, pid)
+    accounts = reports.accounts(conn, pid)
+    return {
+        "month": month,
+        "months": reports.available_months(conn, pid),
+        "bankBalance": round(sum(a["balance"] or 0 for a in accounts if a["type"] == "BANK"), 2),
+        **reports.wealth(conn, pid, month),
+    }
+
+
 @app.get("/api/transactions")
 @with_profile
 def list_transactions():

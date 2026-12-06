@@ -4,6 +4,7 @@ import { api } from '../api'
 import CategoryBars from '../components/CategoryBars'
 import MonthlyChart from '../components/MonthlyChart'
 import RefreshButton from '../components/RefreshButton'
+import Stat from '../components/Stat'
 import TransactionList from '../components/TransactionList'
 import { money, monthShort, monthTitle, timeAgo, dateTime } from '../format'
 import { EMPTY_FILTERS } from '../filters'
@@ -155,7 +156,8 @@ export default function Dashboard({ profile, goToSettings }) {
           note={prev && <Delta now={summary.expenses} before={prev.expenses} month={prev.month} />} />
         <Stat icon={Scale} label="Resultado" value={`${result >= 0 ? '+' : '−'} ${money(Math.abs(result))}`}
           valueClass={result >= 0 ? 'text-positive' : 'text-negative'}
-          note={<>{avgIncome ? 'média de receitas − despesas' : 'receitas − despesas'}<InvestedNote value={summary.invested} /></>} />
+          note={<>{avgIncome ? 'média de receitas − despesas' : 'receitas − despesas'}<InvestedNote value={summary.invested} />
+            <ExtraordinaryNote value={summary.extraordinary} /></>} />
         <Stat icon={Wallet} label="Saldo em contas" value={money(bankBalance)} note="contas bancárias, hoje" />
       </section>
 
@@ -166,7 +168,7 @@ export default function Dashboard({ profile, goToSettings }) {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Despesas por categoria</CardTitle>
-            <CardDescription>{monthTitle(data.month)} · sem fatura, investimentos e transferências entre suas contas</CardDescription>
+            <CardDescription>{monthTitle(data.month)} · sem fatura, investimentos, extraordinários e transferências entre suas contas</CardDescription>
           </CardHeader>
           <CardContent><CategoryBars categories={summary.categories} selected={txFilters.categories}
             onSelect={filterCategory} /></CardContent>
@@ -258,29 +260,22 @@ function MonthPicker({ months: withData, value, onChange }) {
   )
 }
 
-function Stat({ icon: Icon, iconClass, label, value, valueClass, note }) {
-  return (
-    <Card className="gap-2 py-4 sm:py-5">
-      <CardHeader className="px-4 sm:px-5">
-        <CardDescription className="flex items-center gap-1.5">
-          <Icon className={cn('size-4', iconClass)} aria-hidden="true" />
-          {label}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="px-4 sm:px-5">
-        <p className={cn('tabular text-lg font-semibold tracking-tight sm:text-2xl', valueClass)}>{value}</p>
-        {note && <div className="mt-1 text-xs text-muted-foreground">{note}</div>}
-      </CardContent>
-    </Card>
-  )
-}
-
 // Investimentos ficam fora de receitas e despesas; aqui aparece o saldo do mês
 function InvestedNote({ value }) {
   if (!value) return null
   return (
     <span className="mt-0.5 block" title="Aplicações menos resgates no mês; não entram em receitas nem despesas">
       {money(Math.abs(value))} {value > 0 ? 'investidos' : 'resgatados'}
+    </span>
+  )
+}
+
+// Extraordinários (carro, imóvel, empréstimo...) também ficam fora; detalhe na visão de patrimônio
+function ExtraordinaryNote({ value }) {
+  if (!value) return null
+  return (
+    <span className="mt-0.5 block" title="Valores grandes e pontuais; não entram em receitas nem despesas. Veja em Patrimônio">
+      {money(Math.abs(value))} {value > 0 ? 'em extraordinários' : 'de entradas extraordinárias'}
     </span>
   )
 }

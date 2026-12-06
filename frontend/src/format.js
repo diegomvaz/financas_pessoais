@@ -115,6 +115,7 @@ const CATEGORY_PT = {
   'Insurance': 'Serviços financeiros',
   'Taxes': 'Impostos',
   'Investments': 'Investimentos',
+  'Extraordinary': 'Extraordinário',  // categoria sua, não da Pluggy (ver reports.EXTRAORDINARY_CATEGORIES)
   'Transfers': 'Transferências',
   'Transfer - PIX': 'Transferência PIX',
   'Transfer - Bank Slip': 'Boleto',

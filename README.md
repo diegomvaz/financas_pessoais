@@ -21,8 +21,11 @@ variáveis `PLUGGY_*` nem chegam aos containers.
   despesas por categoria (clique para filtrar a lista), contas e transações; tema claro e escuro; feito também para celular
 - Totais sem dupla contagem: pagamento de fatura, transferências entre suas contas
   e investimentos ficam fora de receitas e despesas
+- Patrimônio: para onde foi o resultado de cada mês nos últimos 12 meses (economizado,
+  investido, extraordinário e a sobra em conta); valores grandes e pontuais (carro,
+  imóvel, empréstimo) vão para a categoria Extraordinário e saem da visão mensal
 - Lista de transações com busca, ordenação por várias colunas (Ctrl+clique; no celular, por um menu),
-  filtros por coluna, final do cartão usado e opção de ocultar transferências e faturas
+  filtros por coluna, final do cartão usado e opção de ocultar transferências, faturas e extraordinários
 - Detalhes de cada transação num modal: horário, quem pagou e quem recebeu (PIX, TED,
   boleto), estabelecimento, parcelas e fatura do cartão, regra que deu a categoria e o JSON da Pluggy
 - Categorias suas: troca por transação na lista, regras por descrição e por cartão
@@ -85,7 +88,7 @@ financas/            backend (pacote Python)
   db.py              schema SQLite, migração e gravação
   pluggy.py          cliente da API da Pluggy
 frontend/            React (Vite) + nginx
-  src/pages/         Painel e Conexões
+  src/pages/         Painel, Patrimônio e Conexões
   src/components/    gráficos, lista de transações etc.; ui/ = componentes do shadcn (gerados)
   src/*.js           funções puras (formatação, ordenação, filtros) e hooks (tema, media query)
   nginx/             configuração do nginx (proxy /api)

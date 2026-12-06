@@ -261,6 +261,34 @@ def test_change_transaction_category_and_restore(client):
     assert by_id[tx_id]["category"] == "Groceries" and by_id[tx_id]["category_source"] == "pluggy"
 
 
+def test_extraordinary_leaves_monthly_view_and_goes_to_wealth(client):
+    tx_id = f"acc-{PERSONAL_ITEM}-2"  # mercado de 300 na conta, vira "compra de carro"
+    path = f"/api/transactions/{tx_id}/category"
+    assert put(client, path, "pessoal", {"category": "Extraordinary"}).status_code == 200
+    try:
+        d = get(client, "/api/dashboard?month=2026-11", "pessoal").json
+        assert d["summary"]["expenses"] == 180.0 and d["summary"]["extraordinary"] == 300.0
+        assert d["series"][-1]["expenses"] == 180.0
+        by_id = {t["id"]: t for t in get(client, "/api/transactions?month=2026-11", "pessoal").json["transactions"]}
+        assert by_id[tx_id]["kind"] == "extraordinary"
+
+        w = get(client, "/api/wealth?month=2026-11", "pessoal").json
+        assert w["month"] == "2026-11" and len(w["series"]) == 12 and w["series"][0]["month"] == "2025-12"
+        nov = w["series"][-1]
+        assert nov == {"month": "2026-11", "income": 5000.0, "expenses": 180.0, "result": 4820.0,
+                       "invested": 1500.0, "extraordinary": 300.0, "free": 3020.0}
+        assert w["series"][0]["result"] == 0 and w["bankBalance"] == 1000.0
+        assert [t["id"] for t in w["extraordinary"]] == [tx_id]
+    finally:
+        put(client, path, "pessoal", {"category": None})
+
+
+def test_wealth_checks_profile(client):
+    assert get(client, "/api/wealth?month=2026-11", "outro").status_code == 404
+    w = get(client, "/api/wealth?month=2026-11", "demo").json
+    assert w["extraordinary"] == [] and w["series"][-1]["free"] == 5000.0 - 480.0 - 1500.0
+
+
 def test_change_category_checks_profile_and_demo(client):
     other = f"acc-{DEMO_ITEM}-2"
     assert put(client, f"/api/transactions/{other}/category", "pessoal", {"category": "X"}).status_code == 404

@@ -15,6 +15,11 @@ EXCLUDED_CATEGORIES = ("Credit card payment",)
 INVESTMENT_CATEGORIES = ("Investments", "Automatic investment", "Fixed income", "Mutual funds",
                          "Variable income", "Margin", "Pension")
 
+# Extraordinário: categoria sua (não vem da Pluggy) para valores grandes e pontuais,
+# como compra de carro ou imóvel e quitação de empréstimo. Fica fora da visão mensal
+# (receitas, despesas, média) e aparece na visão de patrimônio. Saída ou entrada.
+EXTRAORDINARY_CATEGORIES = ("Extraordinary",)
+
 
 def _sql_list(values: tuple[str, ...]) -> str:
     # Só para as constantes acima (nunca entrada do usuário)
@@ -32,8 +37,9 @@ _IS_INTERNAL = (f"({_CATEGORY} IN ({_sql_list(EXCLUDED_CATEGORIES)}) OR EXISTS (
 # Transferência entre suas contas conectadas (par encontrado em transfers.py)
 _IS_OWN_TRANSFER = "t.transfer_pair IS NOT NULL"
 _IS_INVESTMENT = f"{_CATEGORY} IN ({_sql_list(INVESTMENT_CATEGORIES)})"
+_IS_EXTRAORDINARY = f"{_CATEGORY} IN ({_sql_list(EXTRAORDINARY_CATEGORIES)})"
 # Entra nos totais de receita e despesa
-_EXCLUDED_SQL = f"NOT ({_IS_OWN_TRANSFER} OR {_IS_INTERNAL} OR {_IS_INVESTMENT})"
+_EXCLUDED_SQL = f"NOT ({_IS_OWN_TRANSFER} OR {_IS_INTERNAL} OR {_IS_INVESTMENT} OR {_IS_EXTRAORDINARY})"
 
 # Receita x despesa:
 # - Conta (BANK etc.): o sinal decide. Positivo entrou, negativo saiu.
@@ -90,7 +96,9 @@ def month_summary(conn: sqlite3.Connection, profile: str, month: str) -> dict:
               COALESCE(SUM(CASE WHEN {_EXCLUDED_SQL} THEN {INCOME_SQL} END), 0) AS income,
               COALESCE(SUM(CASE WHEN {_EXCLUDED_SQL} THEN {EXPENSE_SQL} END), 0) AS expenses,
               -- aplicado menos resgatado (negativo = resgatou mais do que aplicou)
-              COALESCE(SUM(CASE WHEN {_IS_INVESTMENT} THEN -{FLOW_SQL} END), 0) AS invested
+              COALESCE(SUM(CASE WHEN {_IS_INVESTMENT} THEN -{FLOW_SQL} END), 0) AS invested,
+              -- saídas menos entradas extraordinárias (positivo = saiu)
+              COALESCE(SUM(CASE WHEN {_IS_EXTRAORDINARY} THEN -{FLOW_SQL} END), 0) AS extraordinary
             {_USER_TX} AND substr(t.date, 1, 7) = ?""",
         params,
     ).fetchone()
@@ -106,6 +114,7 @@ def month_summary(conn: sqlite3.Connection, profile: str, month: str) -> dict:
         "income": round(totals["income"], 2),
         "expenses": round(totals["expenses"], 2),
         "invested": round(totals["invested"], 2),
+        "extraordinary": round(totals["extraordinary"], 2),
         "categories": [{**dict(r), "total": round(r["total"], 2)} for r in categories],
     }
 
@@ -158,6 +167,42 @@ def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: i
     ]
 
 
+def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12) -> dict:
+    """Visão de patrimônio: para onde foi o dinheiro em cada mês, até `until` (inclusive).
+
+    Por mês: o resultado da visão mensal (receitas − despesas, com as receitas do
+    mês, não a média), o investido (aplicado − resgatado), o extraordinário
+    (saídas − entradas) e a sobra = resultado − investido − extraordinário, o que
+    ficou (ou saiu) do dinheiro em conta. A sobra é uma aproximação: compras no
+    cartão contam no mês da compra, e a conta só paga a fatura depois.
+    Traz também as transações extraordinárias do período.
+    """
+    keys = [_add_months(until, -i) for i in range(months - 1, -1, -1)]
+    rows = conn.execute(
+        f"""SELECT substr(t.date, 1, 7) AS month,
+                   COALESCE(SUM(CASE WHEN {_EXCLUDED_SQL} THEN {INCOME_SQL} END), 0) AS income,
+                   COALESCE(SUM(CASE WHEN {_EXCLUDED_SQL} THEN {EXPENSE_SQL} END), 0) AS expenses,
+                   COALESCE(SUM(CASE WHEN {_IS_INVESTMENT} THEN -{FLOW_SQL} END), 0) AS invested,
+                   COALESCE(SUM(CASE WHEN {_IS_EXTRAORDINARY} THEN -{FLOW_SQL} END), 0) AS extraordinary
+            {_USER_TX} AND substr(t.date, 1, 7) BETWEEN ? AND ?
+            GROUP BY 1""",
+        (profile, keys[0], keys[-1]),
+    ).fetchall()
+    by_month = {r["month"]: r for r in rows}
+    series = []
+    for k in keys:
+        r = by_month.get(k)
+        income, expenses, invested, extra = (
+            (r["income"], r["expenses"], r["invested"], r["extraordinary"]) if r else (0, 0, 0, 0))
+        result = income - expenses
+        series.append({"month": k, "income": round(income, 2), "expenses": round(expenses, 2),
+                       "result": round(result, 2), "invested": round(invested, 2),
+                       "extraordinary": round(extra, 2), "free": round(result - invested - extra, 2)})
+    extraordinary = _transaction_rows(
+        conn, profile, f"{_IS_EXTRAORDINARY} AND substr(t.date, 1, 7) BETWEEN ? AND ?", (keys[0], keys[-1]))
+    return {"series": series, "extraordinary": extraordinary}
+
+
 def categories(conn: sqlite3.Connection, profile: str) -> list[str]:
     """Categorias já usadas no perfil (da Pluggy e das suas regras), para escolher uma."""
     rows = conn.execute(
@@ -183,13 +228,14 @@ def _transaction_rows(conn: sqlite3.Connection, profile: str, where: str, params
                         WHEN t.user_category IS NOT NULL THEN 'rule' ELSE 'pluggy' END AS category_source,
                    CASE WHEN {_IS_INTERNAL} THEN 'internal'
                         WHEN {_IS_OWN_TRANSFER} THEN 'transfer'
-                        WHEN {_IS_INVESTMENT} THEN 'investment' END AS kind
+                        WHEN {_IS_INVESTMENT} THEN 'investment'
+                        WHEN {_IS_EXTRAORDINARY} THEN 'extraordinary' END AS kind
             {_USER_TX} AND {where}
             ORDER BY t.date DESC""",
         (profile, *params),
     ).fetchall()
-    # kind: 'transfer' (entre suas contas), 'internal' (pagamento de fatura) e
-    # 'investment' ficam fora dos totais
+    # kind: 'transfer' (entre suas contas), 'internal' (pagamento de fatura),
+    # 'investment' e 'extraordinary' ficam fora dos totais da visão mensal
     return [dict(r) for r in rows]
 
 
