@@ -6,16 +6,48 @@ import sqlite3
 # reais já aparecem um a um no cartão, então contá-lo duplicaria as despesas.
 EXCLUDED_CATEGORIES = ("Credit card payment",)
 
-# Entrada x saída vem do SINAL do valor (positivo = entrou, negativo = saiu).
-# O campo `type` da Pluggy não serve para isso: no cartão de crédito as compras
-# chegam com type=CREDIT e valor negativo.
+# Investimentos: aplicar (incl. comprar cripto, que vem como "Variable income") não é
+# despesa, e resgatar não é receita; o dinheiro só muda de lugar. Ficam fora dos
+# totais e aparecem à parte como "investido no mês". Rendimentos e dividendos
+# ("Proceeds interests and dividends") continuam contando como receita.
+INVESTMENT_CATEGORIES = ("Investments", "Automatic investment", "Fixed income", "Mutual funds",
+                         "Variable income", "Margin", "Pension")
 
-_EXCLUDED_SQL = f"COALESCE(t.category, '') NOT IN ({', '.join('?' * len(EXCLUDED_CATEGORIES))})"
+
+def _sql_list(values: tuple[str, ...]) -> str:
+    # Só para as constantes acima (nunca entrada do usuário)
+    return ", ".join("'" + v.replace("'", "''") + "'" for v in values)
+
+
+_CATEGORY = "COALESCE(t.category, '')"
+_IS_INTERNAL = f"{_CATEGORY} IN ({_sql_list(EXCLUDED_CATEGORIES)})"
+_IS_INVESTMENT = f"{_CATEGORY} IN ({_sql_list(INVESTMENT_CATEGORIES)})"
+# Entra nos totais de receita e despesa
+_EXCLUDED_SQL = f"NOT ({_IS_INTERNAL} OR {_IS_INVESTMENT})"
+
+# Receita x despesa:
+# - Conta (BANK etc.): o sinal decide. Positivo entrou, negativo saiu.
+# - Cartão (CREDIT): tudo é despesa; estorno e cashback abatem. O sinal do cartão
+#   varia conforme a fonte: nos dados reais a compra vem positiva (type=DEBIT); no
+#   sandbox, negativa (type=CREDIT). Por isso a convenção é detectada por cartão
+#   pela maioria dos lançamentos (compras são muito mais numerosas que pagamentos):
+#   `cs.purchase_sign` é o sinal de uma compra naquele cartão.
+_CARD_SIGN_JOIN = """
+    LEFT JOIN (SELECT account_id,
+                      CASE WHEN SUM(amount > 0) > SUM(amount < 0) THEN 1 ELSE -1 END AS purchase_sign
+               FROM transactions GROUP BY account_id) cs ON cs.account_id = t.account_id
+"""
+_IS_CARD = "COALESCE(a.type, '') = 'CREDIT'"
+# Valor do ponto de vista do seu bolso: positivo = entrou, negativo = saiu
+FLOW_SQL = f"(CASE WHEN {_IS_CARD} THEN -t.amount * cs.purchase_sign ELSE t.amount END)"
+INCOME_SQL = f"(CASE WHEN NOT {_IS_CARD} AND t.amount > 0 THEN t.amount END)"
+EXPENSE_SQL = f"(CASE WHEN {_IS_CARD} THEN -{FLOW_SQL} WHEN t.amount < 0 THEN -t.amount END)"
 
 _USER_TX = """
     FROM transactions t
     JOIN accounts a ON a.id = t.account_id
     JOIN items i    ON i.id = a.item_id
+""" + _CARD_SIGN_JOIN + """
     WHERE i.profile = ?
 """
 
@@ -42,25 +74,28 @@ def available_months(conn: sqlite3.Connection, profile: str) -> list[str]:
 
 def month_summary(conn: sqlite3.Connection, profile: str, month: str) -> dict:
     """Receitas, despesas e gastos por categoria de um mês (YYYY-MM)."""
-    params = (profile, month, *EXCLUDED_CATEGORIES)
+    params = (profile, month)
     totals = conn.execute(
         f"""SELECT
-              COALESCE(SUM(CASE WHEN t.amount > 0 THEN t.amount END), 0) AS income,
-              COALESCE(SUM(CASE WHEN t.amount < 0 THEN -t.amount END), 0) AS expenses
-            {_USER_TX} AND substr(t.date, 1, 7) = ? AND {_EXCLUDED_SQL}""",
+              COALESCE(SUM(CASE WHEN {_EXCLUDED_SQL} THEN {INCOME_SQL} END), 0) AS income,
+              COALESCE(SUM(CASE WHEN {_EXCLUDED_SQL} THEN {EXPENSE_SQL} END), 0) AS expenses,
+              -- aplicado menos resgatado (negativo = resgatou mais do que aplicou)
+              COALESCE(SUM(CASE WHEN {_IS_INVESTMENT} THEN -{FLOW_SQL} END), 0) AS invested
+            {_USER_TX} AND substr(t.date, 1, 7) = ?""",
         params,
     ).fetchone()
     categories = conn.execute(
         f"""SELECT COALESCE(t.category, 'Sem categoria') AS category,
-                   SUM(-t.amount) AS total, COUNT(*) AS count
-            {_USER_TX} AND substr(t.date, 1, 7) = ? AND t.amount < 0 AND {_EXCLUDED_SQL}
-            GROUP BY 1 ORDER BY total DESC""",
+                   SUM({EXPENSE_SQL}) AS total, COUNT(*) AS count
+            {_USER_TX} AND substr(t.date, 1, 7) = ? AND {EXPENSE_SQL} IS NOT NULL AND {_EXCLUDED_SQL}
+            GROUP BY 1 HAVING total > 0 ORDER BY total DESC""",
         params,
     ).fetchall()
     return {
         "month": month,
         "income": round(totals["income"], 2),
         "expenses": round(totals["expenses"], 2),
+        "invested": round(totals["invested"], 2),
         "categories": [{**dict(r), "total": round(r["total"], 2)} for r in categories],
     }
 
@@ -78,11 +113,11 @@ def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: i
 
     rows = conn.execute(
         f"""SELECT substr(t.date, 1, 7) AS month,
-                   COALESCE(SUM(CASE WHEN t.amount > 0 THEN t.amount END), 0) AS income,
-                   COALESCE(SUM(CASE WHEN t.amount < 0 THEN -t.amount END), 0) AS expenses
+                   COALESCE(SUM({INCOME_SQL}), 0) AS income,
+                   COALESCE(SUM({EXPENSE_SQL}), 0) AS expenses
             {_USER_TX} AND substr(t.date, 1, 7) BETWEEN ? AND ? AND {_EXCLUDED_SQL}
             GROUP BY 1""",
-        (profile, keys[0], keys[-1], *EXCLUDED_CATEGORIES),
+        (profile, keys[0], keys[-1]),
     ).fetchall()
     by_month = {r["month"]: r for r in rows}
     return [
@@ -95,11 +130,13 @@ def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: i
 
 def transactions(conn: sqlite3.Connection, profile: str, month: str) -> list[dict]:
     rows = conn.execute(
-        f"""SELECT t.id, t.date, t.description, t.amount, t.type, t.category, t.status,
+        f"""SELECT t.id, t.date, t.description, t.amount, {FLOW_SQL} AS flow, t.type, t.category, t.status,
                    a.name AS account_name, a.type AS account_type,
-                   (COALESCE(t.category, '') IN ({', '.join('?' * len(EXCLUDED_CATEGORIES))})) AS internal
+                   CASE WHEN {_IS_INTERNAL} THEN 'internal'
+                        WHEN {_IS_INVESTMENT} THEN 'investment' END AS kind
             {_USER_TX} AND substr(t.date, 1, 7) = ?
             ORDER BY t.date DESC""",
-        (*EXCLUDED_CATEGORIES, profile, month),
+        (profile, month),
     ).fetchall()
-    return [{**dict(r), "internal": bool(r["internal"])} for r in rows]
+    # kind: 'internal' (pagamento de fatura) e 'investment' ficam fora dos totais
+    return [dict(r) for r in rows]

@@ -119,10 +119,24 @@ pendente cancelada) continua no banco local.
 
 ## Regras do painel
 
-- **Entrada × saída pelo sinal do valor**: positivo entrou, negativo saiu. O campo
-  `type` da Pluggy não serve para isso, porque no cartão de crédito as compras
-  chegam com `type = CREDIT` e valor negativo. *Validado só com o sandbox;
-  confirme com dados reais.*
+- **Receita × despesa** (`financas/reports.py`):
+  - **Conta (BANK)**: o sinal decide. Positivo entrou, negativo saiu.
+  - **Cartão (CREDIT)**: todo lançamento é despesa, e estornos e cashback abatem.
+    O sinal do cartão muda conforme a fonte: nos dados reais, a compra vem positiva
+    (`type = DEBIT`); no sandbox, negativa (`type = CREDIT`). Por isso a convenção é
+    detectada em cada cartão pela maioria dos lançamentos, já que compras são muito
+    mais numerosas que pagamentos.
+  - A lista de transações recebe `flow`, o valor do ponto de vista do seu bolso
+    (positivo entrou, negativo saiu). É ele que define o sinal exibido.
+- **Transferências entre contas suas** (`Same person transfer`) contam como receita
+  ou despesa. Enquanto nem todas as suas contas estiverem conectadas, elas trazem
+  dinheiro de fora.
+- **Investimentos ficam fora de receitas e despesas**: aplicar (inclusive comprar
+  cripto, que a Pluggy classifica como `Variable income`) e resgatar só mudam o
+  dinheiro de lugar. O painel mostra à parte o saldo do mês ("R$ X investidos" ou
+  "resgatados", no cartão Resultado), e a lista marca essas linhas como
+  "investimento". Rendimentos e dividendos continuam como receita. A lista de
+  categorias está em `financas/reports.py` (`INVESTMENT_CATEGORIES`).
 - **Pagamento de fatura não é despesa**: a categoria `Credit card payment` fica
   fora dos totais e das categorias, porque os gastos já aparecem um a um no
   cartão. Na lista de transações, essas linhas aparecem esmaecidas. A lista de

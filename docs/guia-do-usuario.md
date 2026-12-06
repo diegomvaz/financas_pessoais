@@ -71,6 +71,11 @@ consultar o banco.
 aparece como despesa. Se o pagamento da fatura também contasse, o mesmo gasto
 entraria duas vezes. Na lista de transações, esses pagamentos aparecem em cinza.
 
+**E investimentos?** Aplicar, resgatar ou comprar cripto não é receita nem despesa:
+o dinheiro só muda de lugar. Essas transações ficam fora dos totais, aparecem com o
+selo "investimento" e o cartão **Resultado** mostra quanto você investiu (ou resgatou)
+no mês. Rendimentos e dividendos contam como receita.
+
 ## Demonstração
 
 O perfil **Demonstração** mostra dados fictícios do banco de testes da Pluggy. É o

@@ -211,8 +211,11 @@ def month_param(conn, profile_id: str) -> str:
         if not MONTH_RE.match(month):
             raise ApiError("Mês inválido (use AAAA-MM)")
         return month
-    months = reports.available_months(conn, profile_id)
-    return months[0] if months else date.today().strftime("%Y-%m")
+    # Sem mês pedido: o mês atual, ou o mais recente antes dele. Parcelas futuras
+    # do cartão criam meses à frente, que não devem ser o padrão.
+    current = date.today().strftime("%Y-%m")
+    months = reports.available_months(conn, profile_id)  # do mais novo ao mais antigo
+    return next((m for m in months if m <= current), months[-1] if months else current)
 
 
 @app.get("/api/dashboard")

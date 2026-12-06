@@ -35,7 +35,10 @@ def http_error(status: int) -> requests.HTTPError:
 
 
 class FakePluggy:
-    """Imita a Pluggy: cada item tem uma conta com 4 transações em 2026-11."""
+    """Imita a Pluggy: cada item tem uma conta corrente e um cartão, com transações em 2026-11.
+
+    O cartão da demo segue a convenção do sandbox (compra negativa, type=CREDIT);
+    os outros, a dos dados reais (compra positiva, type=DEBIT)."""
 
     known_items = {DEMO_ITEM: "Pluggy Bank", PERSONAL_ITEM: "Meu Banco", OTHER_ITEM: "Outro Banco"}
 
@@ -56,19 +59,35 @@ class FakePluggy:
         return {"id": item_id, "status": "UPDATING", "connector": {"name": self.known_items[item_id]}}
 
     def get_accounts(self, item_id):
-        return [{"id": f"acc-{item_id}", "itemId": item_id, "type": "BANK", "name": "Conta", "balance": 1000.0}]
+        return [
+            {"id": f"acc-{item_id}", "itemId": item_id, "type": "BANK", "name": "Conta", "balance": 1000.0},
+            {"id": f"card-{item_id}", "itemId": item_id, "type": "CREDIT", "name": "Cartão", "balance": 180.0},
+        ]
 
     def get_transactions(self, account_id, date_from=None, date_to=None):
         def tx(n, amount, type_, category):
             return {"id": f"{account_id}-{n}", "accountId": account_id, "date": "2026-11-10T12:00:00.000Z",
                     "description": f"tx {n}", "amount": amount, "type": type_, "category": category}
-        return [
-            tx(1, 5000.0, "CREDIT", "Salary"),
-            tx(2, -300.0, "DEBIT", "Groceries"),
-            tx(3, -700.0, "DEBIT", "Credit card payment"),  # não conta como despesa
-            # como no sandbox: no cartão, compra vem com type=CREDIT e valor negativo
-            tx(4, -50.0, "CREDIT", "Groceries"),
+        if account_id.startswith("acc-"):
+            return [
+                tx(1, 5000.0, "CREDIT", "Salary"),
+                tx(2, -300.0, "DEBIT", "Groceries"),
+                tx(3, -700.0, "DEBIT", "Credit card payment"),     # não conta: já está no cartão
+                tx(4, -2000.0, "DEBIT", "Variable income"),        # compra de cripto: investimento
+                tx(10, 500.0, "CREDIT", "Investments"),            # resgate: investimento
+            ]
+        card = [
+            tx(5, 120.0, "DEBIT", "Groceries"),
+            tx(6, 30.0, "DEBIT", "Video streaming"),
+            tx(7, 50.0, "DEBIT", "Groceries"),
+            tx(8, -700.0, "CREDIT", "Credit card payment"),
+            tx(9, -20.0, "CREDIT", "Groceries"),  # estorno: abate a despesa
         ]
+        if account_id == f"card-{DEMO_ITEM}":  # convenção do sandbox: sinais invertidos
+            for t in card:
+                t["amount"] = -t["amount"]
+                t["type"] = "CREDIT"
+        return card
 
 
 @pytest.fixture(autouse=True)
@@ -142,11 +161,18 @@ def test_demo_shows_its_data(client):
 # --- conta pessoal -----------------------------------------------------------------
 
 def test_dashboard_totals(client):
-    s = get(client, "/api/dashboard?month=2026-11", "pessoal").json["summary"]
-    assert s["income"] == 5000.0
-    assert s["expenses"] == 350.0  # pagamento de fatura excluído; o sinal decide
-    assert [c["category"] for c in s["categories"]] == ["Groceries"]
-    assert len(get(client, "/api/transactions?month=2026-11", "pessoal").json["transactions"]) == 4
+    for profile in ("pessoal", "demo"):  # cartão real e cartão do sandbox dão o mesmo resultado
+        s = get(client, "/api/dashboard?month=2026-11", profile).json["summary"]
+        assert s["income"] == 5000.0
+        assert s["expenses"] == 480.0  # conta 300 + cartão 120+30+50−20; faturas de fora
+        assert [(c["category"], c["total"]) for c in s["categories"]] == [("Groceries", 450.0), ("Video streaming", 30.0)]
+    txs = get(client, "/api/transactions?month=2026-11", "pessoal").json["transactions"]
+    assert len(txs) == 10
+    assert s["invested"] == 1500.0  # 2000 aplicados − 500 resgatados (do último perfil, iguais)
+    kinds = {t["description"]: t["kind"] for t in txs}
+    assert kinds["tx 3"] == "internal" and kinds["tx 4"] == kinds["tx 10"] == "investment" and kinds["tx 1"] is None
+    flow = {t["description"]: t["flow"] for t in txs}
+    assert flow["tx 5"] == -120.0 and flow["tx 9"] == 20.0 and flow["tx 1"] == 5000.0
 
 
 def test_profiles_are_isolated(client):
