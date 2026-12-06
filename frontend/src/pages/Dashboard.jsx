@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState, useTransition } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, CreditCard, Landmark, Scale, Wallet } from 'lucide-react'
 import { api } from '../api'
 import CategoryBars from '../components/CategoryBars'
@@ -13,6 +13,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 
 const ACCOUNT_TYPE = { BANK: 'Conta', CREDIT: 'Cartão de crédito', INVESTMENT: 'Investimento', LOAN: 'Empréstimo' }
@@ -27,6 +28,8 @@ export default function Dashboard({ profile, goToSettings }) {
   const [reload, setReload] = useState(0)
   const [notice, setNotice] = useState(null)
   const [, startTransition] = useTransition()
+  // Receitas pela média de 12 meses ou do mês: vale para o card Receitas e o gráfico
+  const [incomeMode, setIncomeMode] = useIncomeMode()
   // Filtros da lista de transações; o clique numa barra de categoria filtra por ela
   const [txFilters, setTxFilters] = useState(EMPTY_FILTERS)
   const txCard = useRef(null)
@@ -111,7 +114,10 @@ export default function Dashboard({ profile, goToSettings }) {
 
   const { summary, series, accounts } = data
   const bankBalance = accounts.filter((a) => a.type === 'BANK').reduce((s, a) => s + (a.balance ?? 0), 0)
-  const result = summary.income - summary.expenses
+  const avgIncome = incomeMode === 'avg'
+  const incomeOf = (s) => (avgIncome ? s.income_avg : s.income)
+  const income = avgIncome ? series.at(-1).income_avg : summary.income  // series termina no mês escolhido
+  const result = income - summary.expenses
   const prev = series.length > 1 ? series[series.length - 2] : null
 
   return (
@@ -143,19 +149,20 @@ export default function Dashboard({ profile, goToSettings }) {
         className={cn('space-y-6 transition-opacity duration-200', loading && 'pointer-events-none opacity-50')}>
       {/* Indicadores */}
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat icon={Wallet} label="Saldo em contas" value={money(bankBalance)} note="contas bancárias, hoje" />
-        <Stat icon={ArrowUpRight} iconClass="text-income" label="Receitas" value={money(summary.income)}
-          note={prev && <Delta now={summary.income} before={prev.income} month={prev.month} />} />
+        <Stat icon={ArrowUpRight} iconClass="text-income" label={avgIncome ? 'Receitas (média 12 meses)' : 'Receitas'}
+          value={money(income)} note={prev && <Delta now={income} before={incomeOf(prev)} month={prev.month} />} />
         <Stat icon={ArrowDownRight} iconClass="text-expense" label="Despesas" value={money(summary.expenses)}
           note={prev && <Delta now={summary.expenses} before={prev.expenses} month={prev.month} />} />
         <Stat icon={Scale} label="Resultado" value={`${result >= 0 ? '+' : '−'} ${money(Math.abs(result))}`}
           valueClass={result >= 0 ? 'text-positive' : 'text-negative'}
-          note={<>receitas − despesas<InvestedNote value={summary.invested} /></>} />
+          note={<>{avgIncome ? 'média de receitas − despesas' : 'receitas − despesas'}<InvestedNote value={summary.invested} /></>} />
+        <Stat icon={Wallet} label="Saldo em contas" value={money(bankBalance)} note="contas bancárias, hoje" />
       </section>
 
       {/* Gráfico e categorias */}
       <section className="grid gap-4 lg:grid-cols-5">
-        <ChartCard series={series} selected={data.month} onSelect={setMonth} />
+        <ChartCard series={series} selected={data.month} onSelect={setMonth} incomeMode={incomeMode}
+          onIncomeModeChange={setIncomeMode} />
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Despesas por categoria</CardTitle>
@@ -284,17 +291,41 @@ function Delta({ now, before, month }) {
   return <>{pct > 0 ? '▲' : pct < 0 ? '▼' : '='} {Math.abs(pct)}% vs {monthShort(month)}</>
 }
 
-const ChartCard = memo(function ChartCard({ series, selected, onSelect }) {
+// Receitas no card e no gráfico: média mensal de 12 meses (padrão) ou a do próprio mês.
+// A escolha fica salva no navegador.
+const INCOME_MODE_KEY = 'financas.incomeMode'
+function useIncomeMode() {
+  const [mode, setMode] = useState(() => {
+    try { return localStorage.getItem(INCOME_MODE_KEY) === 'month' ? 'month' : 'avg' } catch { return 'avg' }
+  })
+  const change = (value) => {
+    setMode(value)
+    try { localStorage.setItem(INCOME_MODE_KEY, value) } catch { /* modo privado: vale só nesta sessão */ }
+  }
+  return [mode, change]
+}
+
+const ChartCard = memo(function ChartCard({ series: raw, selected, onSelect, incomeMode, onIncomeModeChange }) {
   const [table, setTable] = useState(false)
+  const avg = incomeMode === 'avg'
+  const series = useMemo(() => (avg ? raw.map((s) => ({ ...s, income: s.income_avg })) : raw), [raw, avg])
+  const incomeLabel = avg ? 'Receitas (média 12 meses)' : 'Receitas'
   return (
     // flex-1 no conteúdo: o gráfico estica até a altura do cartão de categorias
     <Card className="lg:col-span-3">
       <CardHeader>
         <CardTitle>Receitas e despesas</CardTitle>
-        <CardDescription>Últimos 6 meses · toque num mês para abri-lo</CardDescription>
         <CardAction>
           <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
         </CardAction>
+        <Tabs value={incomeMode} onValueChange={onIncomeModeChange} className="col-span-full mt-1">
+          <TabsList aria-label="Como mostrar as receitas">
+            <TabsTrigger value="avg" title="Média mensal das receitas em 12 meses: o mês e os 11 anteriores (ou os seguintes, se não houver histórico)">
+              Média 12 meses
+            </TabsTrigger>
+            <TabsTrigger value="month" title="Receitas que entraram em cada mês">Do mês</TabsTrigger>
+          </TabsList>
+        </Tabs>
       </CardHeader>
       <CardContent className="flex-1">
         {table ? (
@@ -302,7 +333,7 @@ const ChartCard = memo(function ChartCard({ series, selected, onSelect }) {
             <TableHeader>
               <TableRow>
                 <TableHead>Mês</TableHead>
-                <TableHead className="text-right">Receitas</TableHead>
+                <TableHead className="text-right">{incomeLabel}</TableHead>
                 <TableHead className="text-right">Despesas</TableHead>
                 <TableHead className="text-right">Resultado</TableHead>
               </TableRow>
@@ -322,7 +353,7 @@ const ChartCard = memo(function ChartCard({ series, selected, onSelect }) {
             </TableBody>
           </Table>
         ) : (
-          <MonthlyChart series={series} selected={selected} onSelect={onSelect} />
+          <MonthlyChart series={series} selected={selected} onSelect={onSelect} incomeLabel={incomeLabel} />
         )}
       </CardContent>
     </Card>

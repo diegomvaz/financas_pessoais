@@ -1,6 +1,7 @@
 """Consultas do painel. TODAS filtram pelo perfil (via items.profile)."""
 import json
 import sqlite3
+from datetime import date
 
 # Categorias que só movem dinheiro entre as próprias contas e não são receita nem
 # despesa. O pagamento da fatura sai da conta corrente e entra no cartão; os gastos
@@ -109,29 +110,49 @@ def month_summary(conn: sqlite3.Connection, profile: str, month: str) -> dict:
     }
 
 
-def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: int = 6) -> list[dict]:
-    """Receitas e despesas dos `months` meses até `until` (inclusive), sem lacunas."""
-    year, mon = map(int, until.split("-"))
-    keys = []
-    for _ in range(months):
-        keys.append(f"{year:04d}-{mon:02d}")
-        mon -= 1
-        if mon == 0:
-            year, mon = year - 1, 12
-    keys.reverse()
+def _add_months(month: str, n: int) -> str:
+    year, mon = map(int, month.split("-"))
+    year, mon = divmod(year * 12 + mon - 1 + n, 12)
+    return f"{year:04d}-{mon + 1:02d}"
 
+
+AVERAGE_WINDOW = 12  # meses da média de receitas
+
+
+def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: int = 6,
+                   today: date | None = None) -> list[dict]:
+    """Receitas e despesas dos `months` meses até `until` (inclusive), sem lacunas.
+
+    `income_avg`: média mensal das receitas em 12 meses. A janela é o mês e os 11
+    anteriores; sem histórico para trás, ela começa no primeiro mês com dados e
+    avança até completar 12. Nunca passa do mês atual (meses futuros só têm
+    parcelas), então com menos de 12 meses de dados a média é sobre os que existem.
+    """
+    keys = [_add_months(until, -i) for i in range(months - 1, -1, -1)]
     rows = conn.execute(
         f"""SELECT substr(t.date, 1, 7) AS month,
                    COALESCE(SUM({INCOME_SQL}), 0) AS income,
                    COALESCE(SUM({EXPENSE_SQL}), 0) AS expenses
-            {_USER_TX} AND substr(t.date, 1, 7) BETWEEN ? AND ? AND {_EXCLUDED_SQL}
+            {_USER_TX} AND {_EXCLUDED_SQL}
             GROUP BY 1""",
-        (profile, keys[0], keys[-1]),
+        (profile,),
     ).fetchall()
     by_month = {r["month"]: r for r in rows}
+    current = (today or date.today()).strftime("%Y-%m")
+    first = min(by_month, default=until)
+
+    def income(m: str) -> float:
+        return by_month[m]["income"] if m in by_month else 0
+
+    def income_avg(m: str) -> float:
+        start = max(_add_months(m, -(AVERAGE_WINDOW - 1)), first)
+        window = [w for w in (_add_months(start, i) for i in range(AVERAGE_WINDOW)) if w <= max(current, m)]
+        return sum(income(w) for w in window) / len(window)
+
     return [
         {"month": k,
-         "income": round(by_month[k]["income"], 2) if k in by_month else 0,
+         "income": round(income(k), 2),
+         "income_avg": round(income_avg(k), 2),
          "expenses": round(by_month[k]["expenses"], 2) if k in by_month else 0}
         for k in keys
     ]

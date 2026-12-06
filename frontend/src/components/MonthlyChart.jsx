@@ -4,12 +4,14 @@ import { axisMoney, money, monthShort, monthTitle } from '../format'
 
 // Receitas x despesas por mês (colunas agrupadas). Cores da paleta validada
 // (--income/--expense), que já trocam com o tema. Clicar num mês abre o mês.
-const config = {
+const baseConfig = {
   income: { label: 'Receitas', color: 'var(--income)' },
   expenses: { label: 'Despesas', color: 'var(--expense)' },
 }
 
-export default function MonthlyChart({ series, selected, onSelect }) {
+// `incomeLabel`: nome da série de receitas (ex.: "Receitas (média 12 meses)")
+export default function MonthlyChart({ series, selected, onSelect, incomeLabel }) {
+  const config = incomeLabel ? { ...baseConfig, income: { ...baseConfig.income, label: incomeLabel } } : baseConfig
   const max = Math.max(0, ...series.flatMap((s) => [s.income, s.expenses]))
 
   return (

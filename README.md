@@ -16,7 +16,8 @@ variáveis `PLUGGY_*` nem chegam aos containers.
 
 ## Funcionalidades
 
-- Painel: saldo em contas, receitas e despesas do mês, evolução de 6 meses,
+- Painel: saldo em contas, receitas e despesas do mês, evolução de 6 meses (receitas
+  pela média de 12 meses ou as do mês),
   despesas por categoria (clique para filtrar a lista), contas e transações; tema claro e escuro; feito também para celular
 - Totais sem dupla contagem: pagamento de fatura, transferências entre suas contas
   e investimentos ficam fora de receitas e despesas

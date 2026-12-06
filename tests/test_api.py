@@ -321,3 +321,26 @@ def test_transaction_detail_installments(client):
         with conn:
             conn.execute("DELETE FROM transactions WHERE id LIKE 'parc-%'")
         conn.close()
+
+
+# --- média de receitas em 12 meses ---------------------------------------------------
+
+def test_income_average_window():
+    from datetime import date
+    from financas import db, reports
+    conn = db.connect()
+    try:
+        # os dados começam em 2026-11, com 5000 de receita
+        def avg(until, today):
+            return {s["month"]: s["income_avg"] for s in reports.monthly_series(conn, "pessoal", until, today=today)}
+        # sem 12 meses para trás: a janela vai para a frente, mas para no mês atual
+        assert avg("2026-11", date(2026, 11, 20))["2026-11"] == 5000.0          # só nov/26
+        assert avg("2026-11", date(2026, 12, 20))["2026-11"] == 2500.0          # nov e dez/26
+        assert avg("2026-11", date(2028, 1, 1))["2026-11"] == round(5000 / 12, 2)  # nov/26 a out/27
+        # com 12 meses para trás: os 11 anteriores e o próprio mês
+        late = avg("2027-12", date(2028, 1, 1))
+        assert late["2027-10"] == round(5000 / 12, 2) and late["2027-11"] == 0
+        s = reports.monthly_series(conn, "pessoal", "2026-11", today=date(2026, 11, 20))[-1]
+        assert s["income"] == 5000.0  # a receita do mês continua lá
+    finally:
+        conn.close()

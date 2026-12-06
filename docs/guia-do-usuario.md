@@ -60,11 +60,11 @@ consultar o banco.
 
 | Item | O que mostra |
 |---|---|
-| Saldo em contas | soma do saldo atual das contas bancárias (sem cartão de crédito) |
-| Receitas do mês | tudo que entrou no mês escolhido |
+| Receitas | segue a escolha do gráfico "Receitas e despesas": a média mensal de 12 meses (padrão) ou tudo que entrou no mês escolhido |
 | Despesas do mês | tudo que saiu, **sem** o pagamento da fatura do cartão |
-| Resultado do mês | receitas menos despesas |
-| Receitas e despesas | os 6 meses até o mês escolhido; clique num mês para abri-lo, ou use "Tabela" |
+| Resultado do mês | receitas (a média ou as do mês, conforme a escolha) menos despesas do mês |
+| Saldo em contas | soma do saldo atual das contas bancárias (sem cartão de crédito) |
+| Receitas e despesas | os 6 meses até o mês escolhido; clique num mês para abri-lo, ou use "Tabela". As receitas aparecem de dois jeitos: **Média 12 meses** (padrão), a média mensal do mês e dos 11 anteriores, que suaviza meses com entradas fora do comum (se o histórico não chega a 12 meses para trás, a média usa os meses seguintes até completar 12, sem passar do mês atual); e **Do mês**, o que entrou naquele mês. A escolha vale também para os cards Receitas e Resultado e fica salva no navegador |
 | Despesas por categoria | onde o dinheiro foi gasto no mês, conforme a categoria da Pluggy ou a das suas regras (por descrição ou pelo cartão usado). Clique numa categoria para ver só as transações dela na lista; clique de novo para tirar o filtro |
 
 **Por que o pagamento da fatura não conta como despesa?** Cada compra no cartão já

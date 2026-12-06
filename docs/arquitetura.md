@@ -190,6 +190,12 @@ pendente cancelada) continua no banco local.
   fora dos totais e das categorias, porque os gastos já aparecem um a um no
   cartão. Na lista de transações, essas linhas aparecem esmaecidas. A lista de
   exclusões está em `financas/reports.py` (`EXCLUDED_CATEGORIES`).
+- **Média de receitas** (`reports.monthly_series`, campo `income_avg`): a média
+  mensal das receitas em 12 meses, o mês e os 11 anteriores. Sem histórico para trás,
+  a janela começa no primeiro mês com dados e avança até completar 12. Ela nunca passa
+  do mês atual, então com menos de 12 meses de dados a média é sobre os que existem.
+  O mês atual, ainda em andamento, entra na janela. O gráfico mostra essa média por
+  padrão; "Do mês" mostra `income`.
 - **Saldo em contas**: soma só as contas `BANK`, sem o cartão.
 - **Mês**: agrupado pela data em UTC. Uma transação perto da meia-noite do último
   dia do mês pode cair no mês seguinte.
