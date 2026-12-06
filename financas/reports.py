@@ -222,10 +222,12 @@ def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12,
     (saídas − entradas) e a sobra = resultado − investido − extraordinário, o que
     ficou (ou saiu) do dinheiro em conta. A sobra é uma aproximação: compras no
     cartão contam no mês da compra, e a conta só paga a fatura depois.
-    Com `net_worth_now` (o patrimônio de hoje), estima o patrimônio no fim de cada mês
-    andando para trás: o de hoje menos o que mudou depois (resultado + entradas − saídas
-    extraordinárias; investir só muda o dinheiro de lugar). Não vê valorização nem
-    perda dos investimentos, nem o que não está conectado.
+    Com `net_worth_now` (o patrimônio de hoje), traz o patrimônio no fim de cada mês
+    (`net_worth`): o de hoje no mês atual; a última foto do mês (tabela snapshots,
+    gravada a cada sync) quando há; senão, estimado andando para trás a partir do mês
+    seguinte: menos o que mudou nele (resultado + entradas − saídas extraordinárias;
+    investir só muda o dinheiro de lugar). A estimativa não vê valorização nem perda
+    dos investimentos, nem o que não está conectado (`net_worth_estimated`).
     Traz também as transações extraordinárias do período.
     """
     keys = [_add_months(until, -i) for i in range(months - 1, -1, -1)]
@@ -240,10 +242,6 @@ def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12,
         (profile, keys[0]),
     ).fetchall()
     by_month = {r["month"]: r for r in rows}
-    # o que mudou depois do período (quando `until` não é o mês atual); meses depois do
-    # atual só têm parcelas futuras do cartão, que ainda não saíram de lugar nenhum
-    now = date.today().strftime("%Y-%m")
-    later = sum(r["income"] - r["expenses"] - r["extraordinary"] for r in rows if until < r["month"] <= now)
     series = []
     for k in keys:
         r = by_month.get(k)
@@ -254,13 +252,42 @@ def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12,
                        "result": round(result, 2), "invested": round(invested, 2),
                        "extraordinary": round(extra, 2), "free": round(result - invested - extra, 2)})
     if net_worth_now is not None:
-        running = net_worth_now - later
-        for s in reversed(series):
-            s["net_worth"] = round(running, 2)
-            running -= s["result"] - s["extraordinary"]
+        _net_worth_by_month(conn, profile, series, by_month, net_worth_now)
     extraordinary = _transaction_rows(
         conn, profile, f"{_IS_EXTRAORDINARY} AND substr(t.date, 1, 7) BETWEEN ? AND ?", (keys[0], keys[-1]))
     return {"series": series, "extraordinary": extraordinary}
+
+
+def _net_worth_by_month(conn: sqlite3.Connection, profile: str, series: list[dict], by_month: dict,
+                        net_worth_now: float) -> None:
+    """Preenche `net_worth` e `net_worth_estimated` em cada mês da série (ver wealth)."""
+    now = date.today().strftime("%Y-%m")
+    first = series[0]["month"]
+    snaps = {r["month"]: r["total"] for r in conn.execute(
+        """SELECT substr(day, 1, 7) AS month, total FROM snapshots s
+           WHERE profile = ? AND day >= ? AND day = (
+               SELECT MAX(day) FROM snapshots s2
+               WHERE s2.profile = s.profile AND substr(s2.day, 1, 7) = substr(s.day, 1, 7))""",
+        (profile, f"{first}-01"))}
+    values = {}
+    # de hoje para trás; meses depois do atual só teriam parcelas futuras do cartão
+    month, running = now, None
+    while month >= first:
+        if month == now:
+            value, estimated = net_worth_now, False
+        elif month in snaps:
+            value, estimated = snaps[month], False
+        else:
+            value, estimated = running, True
+        values[month] = (value, estimated)
+        r = by_month.get(month)
+        change = (r["income"] - r["expenses"] - r["extraordinary"]) if r else 0
+        running = value - change
+        month = _add_months(month, -1)
+    for s in series:
+        value, estimated = values.get(s["month"], (None, True))
+        s["net_worth"] = round(value, 2) if value is not None else None
+        s["net_worth_estimated"] = estimated
 
 
 def categories(conn: sqlite3.Connection, profile: str) -> list[str]:

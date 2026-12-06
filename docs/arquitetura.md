@@ -77,13 +77,14 @@ items 1───n accounts 1───n transactions
 | `accounts` | contas do item: tipo (`BANK`, `CREDIT`...), nome, saldo |
 | `transactions` | data, descrição, valor, categoria, status e o JSON completo da Pluggy (`raw`) |
 | `investments` | investimentos do item (`GET /investments`): tipo, nome, saldo, status e o `raw`; trocados por inteiro a cada sync |
+| `snapshots` | foto do patrimônio de cada perfil por dia (data de Brasília): investimentos, contas, total e a composição em JSON. Gravada ao fim de cada sync de item (a última do dia vale). A Pluggy só dá o saldo de agora, então este é o único histórico: **não volta** se o banco for apagado |
 
 - Cada item pertence a um só perfil. Um Item ID que já está em outro perfil é recusado (409).
 - As exclusões são em cascata: remover um item apaga suas contas e transações.
-- A versão do schema fica em `PRAGMA user_version` (atual: 7). As migrações
-  2 → 3 → 4 → 5 → 6 → 7 só adicionam o que falta: as colunas `transfer_pair`, `user_category`
+- A versão do schema fica em `PRAGMA user_version` (atual: 8). As migrações
+  2 → 3 → … → 8 só adicionam o que falta: as colunas `transfer_pair`, `user_category`
   e `card_number` (final do cartão, preenchido a partir do `raw` na migração), a
-  tabela `category_rules`, a coluna `category_rules.kind` e as tabelas `investments` e `extraordinary` (a 7 também
+  tabela `category_rules`, a coluna `category_rules.kind` e as tabelas `investments`, `extraordinary` e `snapshots` (a 7 também
   converte a antiga categoria Extraordinário em marcação). Bancos mais antigos são recriados, porque
   os dados são só um cache da Pluggy e voltam no próximo sync.
 
@@ -216,10 +217,11 @@ pendente cancelada) continua no banco local.
   até o mês pedido (padrão: o atual). Por mês: `income` e `expenses` da visão mensal
   (receitas do mês, não a média), `result` = receitas − despesas, `invested`
   (aplicado − resgatado), `extraordinary` (saídas − entradas) e `free` = result −
-  invested − extraordinary, a sobra em conta, e `net_worth`, o patrimônio estimado no
-  fim do mês: o de hoje (`netWorth.total`) menos o que mudou depois (result −
-  extraordinary de cada mês seguinte, inclusive os posteriores ao período), sem
-  valorização dos investimentos. Traz também as transações
+  invested − extraordinary, a sobra em conta, e `net_worth`, o patrimônio no fim do
+  mês: o de hoje (`netWorth.total`) no mês atual, a última foto do mês (`snapshots`)
+  quando há, e senão estimado a partir do mês seguinte, menos o que mudou nele
+  (result − extraordinary), sem valorização dos investimentos (`net_worth_estimated`).
+  Meses depois do atual não entram (só teriam parcelas futuras do cartão). Traz também as transações
   extraordinárias do período (com a categoria de cada uma) e `netWorth`
   (`reports.net_worth`): o patrimônio de agora, investimentos + contas `BANK`, com a
   composição em `items` (cada aplicação, as de mesmo nome na mesma conexão somadas,

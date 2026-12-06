@@ -126,8 +126,9 @@ export default function Wealth({ profile }) {
         <CardContent>
           {table ? <MonthsTable series={series} /> : <WealthChart series={series} />}
           <p className="mt-3 text-xs text-muted-foreground">
-            O patrimônio de cada mês é estimado a partir do de hoje, descontando o que entrou e saiu depois;
-            não vê a valorização dos investimentos nem o que não está conectado. A sobra também é aproximada:
+            Patrimônio: ponto cheio é o saldo real (o app guarda uma foto a cada sincronização); ponto vazado
+            é estimado a partir do mês seguinte, descontando o que entrou e saiu, sem a valorização dos
+            investimentos nem o que não está conectado. A sobra também é aproximada:
             compras no cartão contam no mês da compra, e a conta só paga a fatura depois.
           </p>
         </CardContent>
@@ -179,7 +180,7 @@ function MonthsTable({ series }) {
               const v = k === 'extraordinary' ? -s[k] : s[k]  // como no gráfico: + entrou, − saiu
               return (
                 <TableCell key={k} className={cn('tabular text-right', (k === 'result' || k === 'free') && v < 0 && 'text-negative')}>
-                  {money(v)}
+                  {k === 'net_worth' && s.net_worth_estimated && <span title="estimado">≈ </span>}{v == null ? '—' : money(v)}
                 </TableCell>
               )
             })}

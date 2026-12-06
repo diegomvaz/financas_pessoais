@@ -6,13 +6,14 @@ import { axisMoney, money, monthShort, monthTitle } from '../format'
 // Evolução mês a mês, num eixo só (tudo em reais):
 // - barras: o economizado (resultado da visão mensal; negativo = gastou mais do que
 //   entrou) e o extraordinário pelo fluxo (+ entrou, − saiu);
-// - linha: o patrimônio estimado no fim de cada mês.
+// - linha: o patrimônio no fim de cada mês; ponto cheio = foto real (gravada a cada
+//   sync), ponto vazado = estimado.
 // Cores: --saved e --extraordinary da paleta validada; a linha em tom neutro, distinta
 // das barras pela forma.
 const WEALTH_SERIES = {
   result: { label: 'Economizado / gasto', color: 'var(--saved)' },
   extraFlow: { label: 'Extraordinário', color: 'var(--extraordinary)' },
-  net_worth: { label: 'Patrimônio (estimado)', color: 'var(--foreground)' },
+  net_worth: { label: 'Patrimônio', color: 'var(--foreground)' },
 }
 const ORDER = Object.keys(WEALTH_SERIES)
 const signed = (v) => `${v >= 0 ? '+' : '−'} ${money(Math.abs(v))}`
@@ -26,6 +27,17 @@ const LABEL = { fontSize: 11, fill: 'var(--muted-foreground)', textAnchor: 'midd
 
 // `show`: os valores que levam rótulo nesta série (o índice que o Recharts passa ao
 // rótulo nem sempre é o do mês, então a escolha vai pelo valor)
+// Ponto da linha do patrimônio: cheio quando é foto real, vazado quando é estimado
+function NetWorthDot({ cx, cy, payload, index }) {
+  if (cx == null || cy == null || payload?.net_worth == null) return <g key={`nw-${index}`} />
+  const estimated = payload.net_worth_estimated
+  return (
+    <circle key={`nw-${index}`} cx={cx} cy={cy} r={3.5} strokeWidth={estimated ? 1.5 : 2}
+      fill={estimated ? 'var(--card)' : 'var(--color-net_worth)'}
+      stroke={estimated ? 'var(--color-net_worth)' : 'var(--card)'} />
+  )
+}
+
 function BarLabel({ x, y, width, height, value, show }) {
   if (value == null || !show.has(value)) return null
   const top = Math.min(y, y + height)
@@ -63,7 +75,10 @@ export default function WealthChart({ series }) {
                 <>
                   <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: item.color }} />
                   <span className="flex flex-1 justify-between gap-4">
-                    <span className="text-muted-foreground">{WEALTH_SERIES[name]?.label ?? name}</span>
+                    <span className="text-muted-foreground">
+                      {WEALTH_SERIES[name]?.label ?? name}
+                      {name === 'net_worth' && item.payload.net_worth_estimated && ' (estimado)'}
+                    </span>
                     <span className="tabular font-medium text-foreground">
                       {name === 'net_worth' ? money(value) : signed(value)}
                     </span>
@@ -94,7 +109,7 @@ export default function WealthChart({ series }) {
           <LabelList dataKey="extraFlow" content={(p) => <BarLabel {...p} show={show.extraFlow} />} />
         </Bar>
         <Line dataKey="net_worth" type="linear" stroke="var(--color-net_worth)" strokeWidth={2}
-          dot={{ r: 3, fill: 'var(--color-net_worth)', stroke: 'var(--background)', strokeWidth: 2 }}
+          dot={(p) => <NetWorthDot key={`nw-${p.index}`} {...p} />}
           activeDot={{ r: 5, stroke: 'var(--background)', strokeWidth: 2 }} isAnimationActive={false}>
           <LabelList dataKey="net_worth" content={({ x, y, value, index }) => index === last && value != null && (
             <text {...LABEL} x={x} y={y - 10} textAnchor="end" fill="var(--foreground)" fontWeight={500}>

@@ -96,15 +96,17 @@ A página **Patrimônio** mostra os últimos 12 meses (até o mês atual) de out
 | Economizado | receitas − despesas da visão mensal no período (com as receitas do mês, não a média) |
 | Extraordinário | saldo das transações marcadas como extraordinárias no período (saídas − entradas) |
 | Resultado do ano | investido (aplicado − resgatado) + extraordinário: quanto virou patrimônio no período |
-| Para onde foi o dinheiro | mês a mês: em barras, o economizado (negativo quando gastou mais do que entrou) e o extraordinário (+ entrou, − saiu); em linha, o patrimônio estimado no fim do mês. Os valores maiores e o patrimônio de hoje vêm escritos no gráfico. Passe o mouse para ver também o investido e a sobra em conta (economizado − investido − saídas extraordinárias). Em "Tabela", tudo isso com receitas e despesas |
+| Para onde foi o dinheiro | mês a mês: em barras, o economizado (negativo quando gastou mais do que entrou) e o extraordinário (+ entrou, − saiu); em linha, o patrimônio no fim do mês (ponto cheio = real, ponto vazado = estimado). Os valores maiores e o patrimônio de hoje vêm escritos no gráfico. Passe o mouse para ver também o investido e a sobra em conta (economizado − investido − saídas extraordinárias). Em "Tabela", tudo isso com receitas e despesas |
 | Extraordinários por categoria | ao lado da composição: o saldo das extraordinárias de cada categoria no período (+ entrou, − saiu). Clique numa categoria para filtrar a lista abaixo; clique de novo para tirar o filtro |
 | Transações extraordinárias | a mesma lista de transações do Painel (busca, ordenação, filtros, detalhes e troca de categoria), com as extraordinárias do período e a data com o ano. Desligar "Extraordinário" nos detalhes devolve a transação à visão mensal |
 
-O patrimônio de cada mês é uma estimativa: o app parte do patrimônio de hoje e
-desconta o que entrou e saiu nos meses seguintes (investir só muda o dinheiro de
-lugar). Ele não vê a valorização ou a perda dos investimentos nem o que não está
-conectado (cripto, bens, dívidas), então a linha pode ficar abaixo do real, até
-negativa no começo. A sobra também é aproximada: uma compra no cartão conta no mês
+**Patrimônio de cada mês.** A Pluggy só informa o saldo de agora, então o app guarda
+uma foto do patrimônio a cada sincronização. Num mês com foto, o gráfico mostra o
+valor real (a última foto do mês, com valorização e perdas). Nos meses anteriores às
+fotos, o valor é estimado: o app parte do mês seguinte e desconta o que entrou e saiu
+(investir só muda o dinheiro de lugar). A estimativa não vê a valorização ou a perda
+dos investimentos nem o que não está conectado (cripto, bens, dívidas), então pode
+ficar abaixo do real, até negativa no começo. Na tabela, os estimados vêm com "≈". A sobra também é aproximada: uma compra no cartão conta no mês
 da compra, mas a conta só paga a fatura depois.
 
 **Escolhendo o mês.** Clique no nome do mês para ver a lista dos últimos 12 meses

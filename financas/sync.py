@@ -14,12 +14,12 @@ import logging
 import os
 import sqlite3
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import requests
 from dotenv import load_dotenv
 
-from . import db, rules, transfers
+from . import db, reports, rules, transfers
 from .pluggy import PluggyClient
 from .profiles import Profile, enabled_profiles
 
@@ -87,7 +87,19 @@ def sync_item(conn: sqlite3.Connection, pluggy: PluggyClient, profile: Profile, 
     # Contas novas podem completar pares de transferência com as já existentes
     transfers.match_transfers(conn, profile.id)
     rules.apply_rules(conn, profile.id)  # transações novas recebem as suas categorias
+    save_snapshot(conn, profile.id)
     return summary
+
+
+def today_brasilia() -> str:
+    """Hoje em Brasília (UTC-3, sem horário de verão desde 2019)."""
+    return (datetime.now(timezone.utc) - timedelta(hours=3)).date().isoformat()
+
+
+def save_snapshot(conn: sqlite3.Connection, profile_id: str) -> None:
+    """Foto do patrimônio de hoje, com o que acabou de chegar (a última do dia vale)."""
+    with db.transaction(conn, immediate=True):
+        db.save_snapshot(conn, profile_id, today_brasilia(), reports.net_worth(conn, profile_id))
 
 
 def profile_item_ids(conn: sqlite3.Connection, profile: Profile) -> list[str]:

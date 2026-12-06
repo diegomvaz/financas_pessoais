@@ -24,7 +24,7 @@ os.environ.update(
     PLUGGY_ITEM_IDS=PERSONAL_ITEM,
 )
 
-from financas import api, sync  # noqa: E402
+from financas import api, db, sync  # noqa: E402
 
 
 def http_error(status: int) -> requests.HTTPError:
@@ -221,6 +221,28 @@ def test_sync_keeps_investments_when_their_call_fails(client, monkeypatch):
     assert get(client, "/api/wealth?month=2026-11", "pessoal").json["netWorth"]["investments"] == 2500.0
 
 
+def test_sync_saves_net_worth_snapshot_and_wealth_uses_it(client):
+    conn = db.connect()
+    try:
+        today = sync.today_brasilia()
+        snap = conn.execute("SELECT total, investments, accounts FROM snapshots WHERE profile = 'pessoal' AND day = ?",
+                            (today,)).fetchone()
+        assert tuple(snap) == (3500.0, 2500.0, 1000.0)
+        # duas fotos em outubro: vale a última do mês
+        conn.execute("INSERT INTO snapshots VALUES ('pessoal', '2026-10-01', 0, 0, 1111, '[]', 'x')")
+        conn.execute("INSERT INTO snapshots VALUES ('pessoal', '2026-10-20', 0, 0, 9999, '[]', 'x')")
+        try:
+            series = get(client, "/api/wealth?month=2026-11", "pessoal").json["series"]
+            by_month = {s["month"]: s for s in series}
+            assert (by_month["2026-10"]["net_worth"], by_month["2026-10"]["net_worth_estimated"]) == (9999.0, False)
+            # setembro: estimado a partir da foto de outubro (sem movimento em outubro)
+            assert (by_month["2026-09"]["net_worth"], by_month["2026-09"]["net_worth_estimated"]) == (9999.0, True)
+        finally:
+            conn.execute("DELETE FROM snapshots WHERE day LIKE '2026-10-%'")
+    finally:
+        conn.close()
+
+
 def test_bank_update_flow(client):
     started = post(client, "/api/bank-update", "pessoal").json["results"]
     assert [(r["item"], r["status"]) for r in started] == [(PERSONAL_ITEM, "UPDATING")]
@@ -292,7 +314,8 @@ def test_extraordinary_leaves_monthly_view_and_goes_to_wealth(client):
         assert w["month"] == "2026-11" and len(w["series"]) == 12 and w["series"][0]["month"] == "2025-12"
         nov = w["series"][-1]
         assert nov == {"month": "2026-11", "income": 5000.0, "expenses": 180.0, "result": 4820.0,
-                       "invested": 1500.0, "extraordinary": 300.0, "free": 3020.0, "net_worth": 3500.0}
+                       "invested": 1500.0, "extraordinary": 300.0, "free": 3020.0, "net_worth": 3500.0,
+                       "net_worth_estimated": True}
         assert w["series"][0]["result"] == 0
         # patrimônio estimado para trás: o de hoje (3500) menos o que mudou em novembro (4820 − 300)
         assert w["series"][-2]["net_worth"] == -1020.0
