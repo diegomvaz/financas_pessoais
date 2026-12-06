@@ -28,7 +28,7 @@ variáveis `PLUGGY_*` nem chegam aos containers.
 |---|---|
 | Backend | Python 3.12+, Flask, gunicorn |
 | Banco | SQLite (arquivo único, em volume Docker) |
-| Frontend | React 18 + Vite, servido por nginx |
+| Frontend | React 19 + Vite, Tailwind CSS e shadcn/ui; gráficos com Recharts; servido por nginx |
 | Sync | processo Python em loop (`python -m financas.sync --loop`) |
 | Deploy | Docker Compose no Coolify |
 
@@ -75,7 +75,7 @@ financas/            backend (pacote Python)
   pluggy.py          cliente da API da Pluggy
 frontend/            React (Vite) + nginx
   src/pages/         Painel e Conexões
-  src/components/    gráficos
+  src/components/    gráficos, lista de transações etc.; ui/ = componentes do shadcn (gerados)
   nginx/             configuração do nginx (proxy /api)
 tests/               testes da API (pytest)
 docs/                documentação

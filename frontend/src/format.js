@@ -25,9 +25,60 @@ export const dateShort = (iso) => {
   return `${d}/${m}/${y}`
 }
 export const dateTime = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR') : '—')
+// "Abril de 2027"
+export const monthTitle = (ym) => {
+  const s = monthLong(ym)
+  return s[0].toUpperCase() + s.slice(1)
+}
+// "qua., 23 de abr." — cabeçalho dos grupos de transações no celular
+const dayFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+export const dayHeader = (iso) => dayFmt.format(new Date(`${iso.slice(0, 10)}T12:00:00Z`))
+// "há 5 min", "há 2 h", "há 3 dias"
+export const timeAgo = (iso) => {
+  if (!iso) return 'nunca'
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
+  if (min < 1) return 'agora'
+  if (min < 60) return `há ${min} min`
+  const h = Math.round(min / 60)
+  if (h < 24) return `há ${h} h`
+  const d = Math.round(h / 24)
+  return d === 1 ? 'há 1 dia' : `há ${d} dias`
+}
 
 // Categorias da Pluggy (vêm em inglês). Desconhecidas aparecem como vieram.
 const CATEGORY_PT = {
+  'Automotive': 'Automotivo',
+  'Bicycle': 'Bicicleta',
+  'Bookstore': 'Livraria',
+  'Car rental': 'Aluguel de carro',
+  'Cashback': 'Cashback',
+  'Cinema, theater and concerts': 'Cinema, teatro e shows',
+  'Clothing': 'Roupas',
+  'Digital services': 'Serviços digitais',
+  'Donations': 'Doações',
+  'Electronics': 'Eletrônicos',
+  'Healthcare': 'Saúde',
+  'Houseware': 'Casa e utilidades',
+  'Kids and toys': 'Crianças e brinquedos',
+  'Leisure': 'Lazer',
+  'Loans and financing': 'Empréstimos e financiamentos',
+  'Office supplies': 'Papelaria e escritório',
+  'Pet supplies and vet': 'Pet e veterinário',
+  'Public transportation': 'Transporte público',
+  'Same person transfer': 'Transferência entre suas contas',
+  'School': 'Escola',
+  'Services': 'Serviços',
+  'Sports goods': 'Artigos esportivos',
+  'Sports practice': 'Prática de esportes',
+  'Tax on financial operations': 'IOF',
+  'Tickets': 'Ingressos',
+  'Tolls and in vehicle payment': 'Pedágio e estacionamento',
+  'Transfer - Internal': 'Transferência interna',
+  'Transportation': 'Transporte',
+  'University': 'Faculdade',
+  'Variable income': 'Renda variável',
+  'Vehicle maintenance': 'Manutenção do veículo',
+  'Wellness and fitness': 'Bem-estar e academia',
   'Salary': 'Salário',
   'Housing': 'Moradia',
   'Rent': 'Aluguel',

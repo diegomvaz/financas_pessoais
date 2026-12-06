@@ -1,19 +1,29 @@
 import { useEffect, useState } from 'react'
+import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, CreditCard, Landmark, Scale, Wallet } from 'lucide-react'
 import { api } from '../api'
 import CategoryBars from '../components/CategoryBars'
 import MonthlyChart from '../components/MonthlyChart'
 import RefreshButton from '../components/RefreshButton'
-import { categoryPt, dateShort, dateTime, money, monthLong, monthShort } from '../format'
+import TransactionList from '../components/TransactionList'
+import { money, monthShort, monthTitle, timeAgo, dateTime } from '../format'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 
 const ACCOUNT_TYPE = { BANK: 'Conta', CREDIT: 'Cartão de crédito', INVESTMENT: 'Investimento', LOAN: 'Empréstimo' }
+const ACCOUNT_ICON = { BANK: Landmark, CREDIT: CreditCard }
 
 export default function Dashboard({ profile, goToSettings }) {
   const [month, setMonth] = useState(null)
   const [data, setData] = useState(null)
   const [txs, setTxs] = useState([])
-  const [showTable, setShowTable] = useState(false)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
+  const [notice, setNotice] = useState(null)
 
   useEffect(() => {
     const q = month ? `?month=${month}` : ''
@@ -26,142 +36,238 @@ export default function Dashboard({ profile, goToSettings }) {
       .catch((e) => setError(e.message))
   }, [month, reload])
 
-  if (error) return <p className="error">{error}</p>
-  if (!data) return <p className="muted">Carregando…</p>
+  if (error) return <p className="text-negative">{error}</p>
+  if (!data) return <DashboardSkeleton />
 
   if (!data.accounts.length) {
     return (
-      <div className="card stack">
-        <h2>Nenhuma conta conectada ainda</h2>
-        <p className="muted">
-          {profile.readOnly
-            ? 'A demonstração ainda não foi sincronizada. Tente de novo em alguns minutos.'
-            : 'Adicione uma conexão bancária para ver seus dados aqui.'}
-        </p>
-        {!profile.readOnly && <div><button className="primary" onClick={goToSettings}>Ir para Conexões</button></div>}
-      </div>
+      <Card className="mx-auto max-w-lg text-center">
+        <CardHeader>
+          <CardTitle>Nenhuma conta conectada ainda</CardTitle>
+          <CardDescription>
+            {profile.readOnly
+              ? 'A demonstração ainda não foi sincronizada. Tente de novo em alguns minutos.'
+              : 'Adicione uma conexão bancária para ver seus dados aqui.'}
+          </CardDescription>
+        </CardHeader>
+        {!profile.readOnly && (
+          <CardContent><Button onClick={goToSettings}>Ir para Conexões</Button></CardContent>
+        )}
+      </Card>
     )
   }
 
   const { summary, series, accounts } = data
   const bankBalance = accounts.filter((a) => a.type === 'BANK').reduce((s, a) => s + (a.balance ?? 0), 0)
   const result = summary.income - summary.expenses
+  const prev = series.length > 1 ? series[series.length - 2] : null
 
   return (
     <>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      {/* Cabeçalho: mês e atualização */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1>Resumo de {monthLong(data.month)}</h1>
-          <div className="muted small">Dados atualizados em {dateTime(data.syncedAt)}</div>
+          <p className="text-sm text-muted-foreground">Resumo do mês</p>
+          <MonthPicker months={data.months} value={data.month} onChange={setMonth} />
         </div>
-        <div className="row" style={{ alignItems: 'flex-start' }}>
-          {!profile.readOnly && <RefreshButton onDone={() => setReload((n) => n + 1)} />}
-          <label className="row" style={{ display: 'flex', width: 'auto' }}>
-            Mês
-            <select value={data.month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }}>
-              {(data.months.includes(data.month) ? data.months : [data.month, ...data.months]).map((m) => (
-                <option key={m} value={m}>{monthShort(m)}</option>
-              ))}
-            </select>
-          </label>
+        <div className="flex flex-col gap-1 sm:items-end">
+          {!profile.readOnly && (
+            <RefreshButton onDone={() => setReload((n) => n + 1)} onMessage={setNotice} />
+          )}
+          <span className="text-xs text-muted-foreground" title={dateTime(data.syncedAt)}>
+            Dados atualizados {timeAgo(data.syncedAt)}
+          </span>
         </div>
       </div>
+      {notice && (
+        <p role="status" className={cn('rounded-lg border px-3 py-2 text-sm',
+          notice.ok ? 'border-positive/30 bg-positive/5' : 'border-negative/30 bg-negative/5 text-negative')}>
+          {notice.text}
+        </p>
+      )}
 
-      <section className="tiles">
-        <div className="card">
-          <div className="tile-label">Saldo em contas</div>
-          <div className="tile-value">{money(bankBalance)}</div>
-          <div className="tile-note">soma das contas bancárias, hoje</div>
-        </div>
-        <div className="card">
-          <div className="tile-label">Receitas do mês</div>
-          <div className="tile-value">{money(summary.income)}</div>
-        </div>
-        <div className="card">
-          <div className="tile-label">Despesas do mês</div>
-          <div className="tile-value">{money(summary.expenses)}</div>
-          <div className="tile-note">sem pagamento de fatura (já contado no cartão)</div>
-        </div>
-        <div className="card">
-          <div className="tile-label">Resultado do mês</div>
-          <div className="tile-value" style={{ color: result >= 0 ? 'var(--good)' : 'var(--critical)' }}>
-            {result >= 0 ? '▲ ' : '▼ '}{money(result)}
-          </div>
-          <div className="tile-note">receitas − despesas</div>
-        </div>
+      {/* Indicadores */}
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Stat icon={Wallet} label="Saldo em contas" value={money(bankBalance)} note="contas bancárias, hoje" />
+        <Stat icon={ArrowUpRight} iconClass="text-income" label="Receitas" value={money(summary.income)}
+          note={prev && <Delta now={summary.income} before={prev.income} month={prev.month} />} />
+        <Stat icon={ArrowDownRight} iconClass="text-expense" label="Despesas" value={money(summary.expenses)}
+          note={prev && <Delta now={summary.expenses} before={prev.expenses} month={prev.month} />} />
+        <Stat icon={Scale} label="Resultado" value={`${result >= 0 ? '+' : '−'} ${money(Math.abs(result))}`}
+          valueClass={result >= 0 ? 'text-positive' : 'text-negative'}
+          note={<>receitas − despesas<InvestedNote value={summary.invested} /></>} />
       </section>
 
-      <section className="grid-2">
-        <div className="card">
-          <div className="card-header">
-            <h2>Receitas e despesas — últimos 6 meses</h2>
-            <button className="link small" onClick={() => setShowTable((v) => !v)}>
-              {showTable ? 'Ver gráfico' : 'Ver tabela'}
-            </button>
-          </div>
-          {showTable ? (
-            <table>
-              <thead><tr><th>Mês</th><th className="num">Receitas</th><th className="num">Despesas</th><th className="num">Resultado</th></tr></thead>
-              <tbody>
-                {series.map((s) => (
-                  <tr key={s.month}>
-                    <td>{monthShort(s.month)}</td>
-                    <td className="num">{money(s.income)}</td>
-                    <td className="num">{money(s.expenses)}</td>
-                    <td className="num">{money(s.income - s.expenses)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <MonthlyChart series={series} selected={data.month} onSelect={setMonth} />
-          )}
-        </div>
-        <div className="card">
-          <div className="card-header"><h2>Despesas por categoria</h2></div>
-          <CategoryBars categories={summary.categories} />
-        </div>
+      {/* Gráfico e categorias */}
+      <section className="grid gap-4 lg:grid-cols-5">
+        <ChartCard series={series} selected={data.month} onSelect={setMonth} />
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Despesas por categoria</CardTitle>
+            <CardDescription>{monthTitle(data.month)} · sem fatura e investimentos</CardDescription>
+          </CardHeader>
+          <CardContent><CategoryBars categories={summary.categories} /></CardContent>
+        </Card>
       </section>
 
-      <section className="card">
-        <div className="card-header"><h2>Contas</h2></div>
-        <table>
-          <thead><tr><th>Banco</th><th>Conta</th><th>Tipo</th><th className="num">Saldo</th></tr></thead>
-          <tbody>
-            {accounts.map((a) => (
-              <tr key={a.id}>
-                <td>{a.connector_name}</td>
-                <td>{a.name}</td>
-                <td>{ACCOUNT_TYPE[a.type] ?? a.type}</td>
-                <td className="num">{money(a.balance)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      {/* Transações */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Transações</CardTitle>
+          <CardDescription>{monthTitle(data.month)}</CardDescription>
+          <CardAction><Badge variant="secondary" className="tabular">{txs.length}</Badge></CardAction>
+        </CardHeader>
+        <CardContent><TransactionList transactions={txs} /></CardContent>
+      </Card>
 
-      <section className="card">
-        <div className="card-header">
-          <h2>Transações de {monthLong(data.month)}</h2>
-          <span className="muted small">{txs.length} transações</span>
-        </div>
-        <div style={{ overflowX: 'auto' }}>
-          <table>
-            <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Conta</th><th className="num">Valor</th></tr></thead>
-            <tbody>
-              {txs.map((t) => (
-                <tr key={t.id} className={t.internal ? 'internal' : ''} title={t.internal ? 'Movimentação entre suas contas — não entra no total' : undefined}>
-                  <td>{dateShort(t.date)}</td>
-                  <td>{t.description}{t.status === 'PENDING' && <span className="muted small"> (pendente)</span>}</td>
-                  <td>{categoryPt(t.category)}</td>
-                  <td>{t.account_name}</td>
-                  <td className="num">{t.amount >= 0 ? '+' : '−'} {money(Math.abs(t.amount))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {/* Contas */}
+      <section>
+        <h2 className="mb-3 text-sm font-medium text-muted-foreground">Contas conectadas</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {accounts.map((a) => {
+            const Icon = ACCOUNT_ICON[a.type] ?? Wallet
+            return (
+              <Card key={a.id} className="py-4">
+                <CardContent className="flex items-center gap-3 px-4">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted">
+                    <Icon className="size-5 text-muted-foreground" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium" title={a.name}>{a.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {a.connector_name} · {ACCOUNT_TYPE[a.type] ?? a.type}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="tabular text-sm font-semibold">{money(a.balance)}</p>
+                    <p className="text-xs text-muted-foreground">{a.type === 'CREDIT' ? 'fatura' : 'saldo'}</p>
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })}
         </div>
       </section>
     </>
+  )
+}
+
+function MonthPicker({ months, value, onChange }) {
+  // months vem do mais novo ao mais antigo
+  const list = months.includes(value) ? months : [value, ...months]
+  const i = list.indexOf(value)
+  const older = list[i + 1]
+  const newer = list[i - 1]
+  return (
+    <div className="-ml-1 flex items-center gap-1">
+      <Button variant="ghost" size="icon-sm" disabled={!older} onClick={() => onChange(older)} aria-label="Mês anterior">
+        <ChevronLeft />
+      </Button>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger aria-label="Escolher mês"
+          className="h-auto border-0 bg-transparent px-1 text-2xl font-semibold tracking-tight shadow-none dark:bg-transparent dark:hover:bg-transparent">
+          <SelectValue>{monthTitle(value)}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {list.map((m) => <SelectItem key={m} value={m}>{monthTitle(m)}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Button variant="ghost" size="icon-sm" disabled={!newer} onClick={() => onChange(newer)} aria-label="Próximo mês">
+        <ChevronRight />
+      </Button>
+    </div>
+  )
+}
+
+function Stat({ icon: Icon, iconClass, label, value, valueClass, note }) {
+  return (
+    <Card className="gap-2 py-4 sm:py-5">
+      <CardHeader className="px-4 sm:px-5">
+        <CardDescription className="flex items-center gap-1.5">
+          <Icon className={cn('size-4', iconClass)} aria-hidden="true" />
+          {label}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="px-4 sm:px-5">
+        <p className={cn('tabular text-lg font-semibold tracking-tight sm:text-2xl', valueClass)}>{value}</p>
+        {note && <div className="mt-1 text-xs text-muted-foreground">{note}</div>}
+      </CardContent>
+    </Card>
+  )
+}
+
+// Investimentos ficam fora de receitas e despesas; aqui aparece o saldo do mês
+function InvestedNote({ value }) {
+  if (!value) return null
+  return (
+    <span className="mt-0.5 block" title="Aplicações menos resgates no mês; não entram em receitas nem despesas">
+      {money(Math.abs(value))} {value > 0 ? 'investidos' : 'resgatados'}
+    </span>
+  )
+}
+
+function Delta({ now, before, month }) {
+  if (!before) return <>sem dados de {monthShort(month)}</>
+  const pct = Math.round(((now - before) / before) * 100)
+  return <>{pct > 0 ? '▲' : pct < 0 ? '▼' : '='} {Math.abs(pct)}% vs {monthShort(month)}</>
+}
+
+function ChartCard({ series, selected, onSelect }) {
+  const [table, setTable] = useState(false)
+  return (
+    // flex-1 no conteúdo: o gráfico estica até a altura do cartão de categorias
+    <Card className="lg:col-span-3">
+      <CardHeader>
+        <CardTitle>Receitas e despesas</CardTitle>
+        <CardDescription>Últimos 6 meses · toque num mês para abri-lo</CardDescription>
+        <CardAction>
+          <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex-1">
+        {table ? (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Mês</TableHead>
+                <TableHead className="text-right">Receitas</TableHead>
+                <TableHead className="text-right">Despesas</TableHead>
+                <TableHead className="text-right">Resultado</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {series.map((s) => (
+                <TableRow key={s.month} className="cursor-pointer" onClick={() => onSelect(s.month)}
+                  data-state={s.month === selected ? 'selected' : undefined}>
+                  <TableCell>{monthShort(s.month)}</TableCell>
+                  <TableCell className="tabular text-right">{money(s.income)}</TableCell>
+                  <TableCell className="tabular text-right">{money(s.expenses)}</TableCell>
+                  <TableCell className={cn('tabular text-right', s.income - s.expenses < 0 && 'text-negative')}>
+                    {money(s.income - s.expenses)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <MonthlyChart series={series} selected={selected} onSelect={onSelect} />
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="Carregando">
+      <Skeleton className="h-12 w-64" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-5">
+        <Skeleton className="h-80 rounded-xl lg:col-span-3" />
+        <Skeleton className="h-80 rounded-xl lg:col-span-2" />
+      </div>
+    </div>
   )
 }

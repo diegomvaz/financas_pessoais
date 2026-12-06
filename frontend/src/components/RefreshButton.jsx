@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { RefreshCw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { api } from '../api'
 
 const POLL_MS = 4000
@@ -16,14 +19,14 @@ const hhmm = (d) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-
 
 /**
  * Busca transações novas: pede à Pluggy para consultar o banco agora, espera
- * ela terminar e baixa o resultado para o app. Chama onDone() ao final.
+ * ela terminar e baixa o resultado para o app. Chama onDone() ao final e
+ * onMessage({ ok, text }) com o resumo.
  */
-export default function RefreshButton({ onDone }) {
+export default function RefreshButton({ onDone, onMessage }) {
   const [phase, setPhase] = useState('')
-  const [msg, setMsg] = useState(null)
 
   async function refresh() {
-    setMsg(null)
+    onMessage(null)
     const notes = []
     let bad = false // avisos (ex.: consultado há pouco) não deixam a mensagem vermelha
     const problem = (text) => { bad = true; notes.push(text) }
@@ -62,26 +65,19 @@ export default function RefreshButton({ onDone }) {
       for (const r of synced.results) if (r.error) problem(`erro ao baixar: ${r.error.slice(0, 80)}`)
 
       const head = fresh === 0 ? 'Nenhuma transação nova.' : fresh === 1 ? '1 transação nova.' : `${fresh} transações novas.`
-      setMsg({ ok: !bad, text: [head, ...notes].join(' · ') })
+      onMessage({ ok: !bad, text: [head, ...notes].join(' · ') })
       onDone()
     } catch (e) {
-      setMsg({ ok: false, text: e.message })
+      onMessage({ ok: false, text: e.message })
     } finally {
       setPhase('')
     }
   }
 
   return (
-    <div className="refresh">
-      <button type="button" className="refresh-button" onClick={refresh} disabled={!!phase}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-          aria-hidden="true" className={phase ? 'spin' : ''}>
-          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-          <path d="M21 3v6h-6" />
-        </svg>
-        {phase || 'Atualizar dados'}
-      </button>
-      {msg && <span role="status" className={`small ${msg.ok ? 'ok' : 'error'}`}>{msg.text}</span>}
-    </div>
+    <Button variant="outline" onClick={refresh} disabled={!!phase}>
+      <RefreshCw className={cn(phase && 'motion-safe:animate-spin')} />
+      {phase || 'Atualizar dados'}
+    </Button>
   )
 }
