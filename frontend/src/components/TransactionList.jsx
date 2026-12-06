@@ -1,11 +1,17 @@
 import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter, Search } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { categoryPt, dateShort, dayHeader, money } from '../format'
 import { DEFAULT_SORT, nextSort, sortRows } from '../sort'
+import { CLEAR, EMPTY_FILTERS, applyFilters, anyActive, isActive, optionsOf } from '../filters'
+import {
+  DateFilter, DescriptionFilter, FilterButton, FilterChips, ListFilterSection, ValueFilter,
+} from './ColumnFilters'
+import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 // Transações fora dos totais de receita e despesa (campo `kind` da API)
 const OUTSIDE = {
@@ -50,7 +56,7 @@ const COLUMNS = [
   { key: 'value', label: 'Valor', first: 'desc', align: 'right', compare: (a, b) => a.flow - b.flow },
 ]
 const BY_KEY = Object.fromEntries(COLUMNS.map((c) => [c.key, c]))
-function SortHeader({ column, sort, onSort }) {
+function SortHeader({ column, sort, onSort, filter }) {
   const i = sort.findIndex((s) => s.key === column.key)
   const active = i >= 0 ? sort[i] : null
   const Icon = active ? (active.dir === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown
@@ -59,21 +65,48 @@ function SortHeader({ column, sort, onSort }) {
       className={cn(column.className, column.align === 'right' && 'text-right')}
       aria-sort={active && i === 0 ? (active.dir === 'asc' ? 'ascending' : 'descending') : undefined}
     >
-      <button
-        type="button"
-        onClick={(e) => onSort(column.key, e.ctrlKey || e.metaKey)}
-        title="Clique para ordenar · Ctrl+clique para ordenar por mais de uma coluna"
-        className={cn('group/sort -mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 hover:text-foreground',
-          'focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
-          column.align === 'right' && 'flex-row-reverse', active ? 'text-foreground' : 'text-muted-foreground')}
-      >
-        {column.label}
-        <Icon className={cn('size-3.5', !active && 'opacity-0 group-hover/sort:opacity-60')} aria-hidden="true" />
-        {active && sort.length > 1 && (
-          <span className="text-[10px] leading-none text-muted-foreground tabular" aria-label={`prioridade ${i + 1}`}>{i + 1}</span>
-        )}
-      </button>
+      <div className={cn('flex items-center gap-0.5', column.align === 'right' && 'flex-row-reverse')}>
+        <button
+          type="button"
+          onClick={(e) => onSort(column.key, e.ctrlKey || e.metaKey)}
+          title="Clique para ordenar · Ctrl+clique para ordenar por mais de uma coluna"
+          className={cn('group/sort -mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 hover:text-foreground',
+            'focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
+            column.align === 'right' && 'flex-row-reverse', active ? 'text-foreground' : 'text-muted-foreground')}
+        >
+          {column.label}
+          <Icon className={cn('size-3.5', !active && 'opacity-0 group-hover/sort:opacity-60')} aria-hidden="true" />
+          {active && sort.length > 1 && (
+            <span className="text-[10px] leading-none text-muted-foreground tabular" aria-label={`prioridade ${i + 1}`}>{i + 1}</span>
+          )}
+        </button>
+        {filter}
+      </div>
     </TableHead>
+  )
+}
+
+// Rótulos como aparecem na tela (os filtros comparam por eles)
+const label = (t) => ({ category: categoryPt(t.category) ?? 'Sem categoria', account: t.account_name ?? '—' })
+
+// Celular: sem cabeçalho de colunas, os filtros ficam num botão só
+function MobileFilters({ active, sections }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant={active ? 'secondary' : 'outline'} className="md:hidden" aria-label="Filtros">
+          <ListFilter /> Filtros
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="max-h-[70vh] w-80 space-y-4 overflow-auto">
+        {COLUMNS.map((c) => (
+          <section key={c.key} className="space-y-2">
+            <p className="text-sm font-medium">{c.label}</p>
+            {sections[c.key]}
+          </section>
+        ))}
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -81,13 +114,31 @@ function SortHeader({ column, sort, onSort }) {
 export default function TransactionList({ transactions }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState(DEFAULT_SORT)
+  const [filters, setFilters] = useState(EMPTY_FILTERS)
+  const set = (partial) => setFilters((f) => ({ ...f, ...partial }))
 
-  const filtered = useMemo(() => {
+  const searched = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return transactions
     return transactions.filter((t) =>
       [t.description, categoryPt(t.category), t.account_name].some((s) => s?.toLowerCase().includes(q)))
   }, [transactions, query])
+  const filtered = useMemo(() => applyFilters(searched, filters, label), [searched, filters])
+
+  // Opções das listas: do mês inteiro, para não sumirem ao filtrar
+  const categoryOptions = useMemo(() => optionsOf(transactions, (t) => label(t).category), [transactions])
+  const accountOptions = useMemo(() => optionsOf(transactions, (t) => label(t).account), [transactions])
+
+  // Conteúdo do filtro de cada coluna (no cabeçalho e no botão "Filtros" do celular)
+  const sections = {
+    date: <DateFilter filters={filters} set={set} />,
+    description: <DescriptionFilter filters={filters} set={set} />,
+    category: <ListFilterSection options={categoryOptions} selected={filters.categories}
+      onChange={(categories) => set({ categories })} />,
+    account: <ListFilterSection options={accountOptions} selected={filters.accounts}
+      onChange={(accounts) => set({ accounts })} />,
+    value: <ValueFilter filters={filters} set={set} />,
+  }
 
   const sorted = useMemo(() => sortRows(filtered, sort, BY_KEY), [filtered, sort])
   const isDefaultSort = sort.length === 1 && sort[0].key === 'date' && sort[0].dir === 'desc'
@@ -104,17 +155,21 @@ export default function TransactionList({ transactions }) {
 
   return (
     <div className="space-y-4">
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          placeholder="Buscar por descrição, categoria ou conta"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="pl-8"
-          aria-label="Buscar transações"
-        />
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            placeholder="Buscar por descrição, categoria ou conta"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="pl-8"
+            aria-label="Buscar transações"
+          />
+        </div>
+        <MobileFilters active={anyActive(filters)} sections={sections} />
       </div>
+      <FilterChips filters={filters} set={set} shown={filtered.length} total={searched.length} />
 
       {!filtered.length && (
         <p className="py-8 text-center text-sm text-muted-foreground">
@@ -163,7 +218,13 @@ export default function TransactionList({ transactions }) {
             <TableHeader>
               <TableRow>
                 {COLUMNS.map((c) => (
-                  <SortHeader key={c.key} column={c} sort={sort} onSort={(key, multi) => setSort((s) => nextSort(s, key, multi, BY_KEY))} />
+                  <SortHeader key={c.key} column={c} sort={sort} onSort={(key, multi) => setSort((s) => nextSort(s, key, multi, BY_KEY))}
+                    filter={(
+                      <FilterButton label={c.label} active={isActive[c.key](filters)} onClear={() => set(CLEAR[c.key])}
+                        align={c.align === 'right' ? 'end' : 'start'}>
+                        {sections[c.key]}
+                      </FilterButton>
+                    )} />
                 ))}
               </TableRow>
             </TableHeader>
