@@ -173,6 +173,13 @@ pendente cancelada) continua no banco local.
   no mesmo dia não "rouba" o par. Os pares ficam em `transactions.transfer_pair`,
   são recalculados a cada sync e aparecem na lista como "entre suas contas". Uma
   transferência sem par continua contando.
+- **Pagamento de fatura vindo da conta também forma par**
+  (`transfers.find_bill_payments`): a saída da conta bancária (categoria de
+  transferência ou de fatura) com o pagamento recebido no cartão (`Credit card
+  payment`), mesmo valor ao centavo e até 3 dias. Alguns bancos (o Nubank, por
+  exemplo) mandam essa saída como `Transfers`; sem o par, a fatura contaria como
+  despesa além das compras. A ponta da conta passa a ser tratada como pagamento de
+  fatura (`kind = 'internal'`, "fora do total").
 - **Investimentos ficam fora de receitas e despesas**: aplicar (inclusive comprar
   cripto, que a Pluggy classifica como `Variable income`) e resgatar só mudam o
   dinheiro de lugar. O painel mostra à parte o saldo do mês ("R$ X investidos" ou

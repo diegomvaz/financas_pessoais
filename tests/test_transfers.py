@@ -1,5 +1,5 @@
 """Pareamento de transferências entre as suas contas (financas/transfers.py)."""
-from financas.transfers import find_pairs, same_person
+from financas.transfers import find_bill_payments, find_pairs, same_person
 
 
 def tx(id_, account, day, amount, category="Same person transfer"):
@@ -82,3 +82,19 @@ def test_confirmed_same_person_pairs_without_transfer_category():
         {**tx("i", "nubank", 10, 300.0, "Same person transfer"), "same_person": True},
     ]
     assert find_pairs(rows) == [("o", "i")]
+
+
+# --- pagamento de fatura que sai da conta como transferência ------------------------
+
+def test_bill_payment_pairs_bank_out_with_card_payment():
+    bank = [tx("pag", "banco", 30, -870.65, "Transfers"), tx("pix", "banco", 30, -870.65, "Groceries")]
+    card = [tx("rec", "cartao", 30, -870.65, "Credit card payment"),  # convenção de sinal do cartão varia
+            tx("compra", "cartao", 29, 870.65, "Shopping")]
+    assert find_bill_payments(bank, card) == [("pag", "rec")]
+
+
+def test_bill_payment_needs_same_amount_and_close_date():
+    card = [tx("rec", "cartao", 20, 500.0, "Credit card payment")]
+    assert find_bill_payments([tx("a", "banco", 20, -500.01, "Transfers")], card) == []
+    assert find_bill_payments([tx("a", "banco", 10, -500.0, "Transfers")], card) == []
+    assert find_bill_payments([{**tx("a", "banco", 20, -500.0, "Transfers"), "same_person": False}], card) == []

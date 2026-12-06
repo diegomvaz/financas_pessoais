@@ -16,17 +16,24 @@ dois lados, depois pela menor diferença de datas. Cada transação entra em no
 máximo um par. Transferências sem par (para terceiros ou vindas de contas não
 conectadas) continuam contando como receita ou despesa.
 
+O pagamento da fatura também forma par: a saída da conta bancária com o
+"pagamento recebido" do cartão (categoria "Credit card payment" do lado do
+cartão), mesmo valor e até MAX_DAYS dias. Alguns bancos (ex.: Nubank) mandam a
+ponta da conta como "Transfers"; sem o par ela contaria como despesa, e o gasto
+já está nas compras do cartão. O painel trata essa ponta como pagamento de fatura.
+
 Os pares ficam em transactions.transfer_pair (o id da outra ponta) e são
 recalculados do zero a cada sincronização.
 """
 import json
 import sqlite3
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime
 
 from . import db
 
 MAX_DAYS = 3
+BILL_PAYMENT = "Credit card payment"
 
 
 def _is_transfer(category: str | None) -> bool:
@@ -80,20 +87,62 @@ def find_pairs(rows: list[dict]) -> list[tuple[str, str]]:
     return sorted(pairs)
 
 
+def _seconds_apart(a: str, b: str) -> float:
+    """Distância entre dois horários ISO; desempata pares no mesmo dia."""
+    try:
+        return abs((datetime.fromisoformat(a) - datetime.fromisoformat(b)).total_seconds())
+    except ValueError:
+        return 0.0
+
+
+def find_bill_payments(bank_rows: list[dict], card_rows: list[dict]) -> list[tuple[str, str]]:
+    """Pares (id da saída na conta, id do pagamento recebido no cartão).
+
+    bank_rows: transações de contas bancárias ainda sem par; card_rows: transações
+    de cartões. Mesmas chaves de find_pairs.
+    """
+    outs = [r for r in bank_rows if r["amount"] < 0 and r.get("same_person") is not False
+            and (_is_transfer(r["category"]) or r["category"] == BILL_PAYMENT)]
+    payments: dict[int, list[dict]] = defaultdict(list)
+    for r in card_rows:
+        if r["category"] == BILL_PAYMENT:
+            payments[round(abs(r["amount"]) * 100)].append(r)
+
+    candidates = []
+    for out in outs:
+        out_day = date.fromisoformat(out["date"][:10])
+        for cand in payments.get(round(-out["amount"] * 100), []):
+            gap = abs((date.fromisoformat(cand["date"][:10]) - out_day).days)
+            if gap <= MAX_DAYS:
+                candidates.append((gap, _seconds_apart(out["date"], cand["date"]), out["date"], out["id"], cand["id"]))
+
+    used: set[str] = set()
+    pairs = []
+    for *_, out_id, card_id in sorted(candidates):
+        if out_id not in used and card_id not in used:
+            used.update((out_id, card_id))
+            pairs.append((out_id, card_id))
+    return sorted(pairs)
+
+
 def match_transfers(conn: sqlite3.Connection, profile_id: str) -> int:
     """Recalcula os pares de um perfil. Devolve quantos pares encontrou."""
     rows = [dict(r) for r in conn.execute(
-        """SELECT t.id, t.account_id, t.date, t.amount, t.category,
+        """SELECT t.id, t.account_id, t.date, t.amount, t.category, a.type AS account_type,
                   json_extract(t.raw, '$.paymentData') AS payment_data
            FROM transactions t
            JOIN accounts a ON a.id = t.account_id
            JOIN items i    ON i.id = a.item_id
-           WHERE i.profile = ? AND a.type = 'BANK'""",
+           WHERE i.profile = ? AND a.type IN ('BANK', 'CREDIT')""",
         (profile_id,),
     )]
     for r in rows:
         r["same_person"] = same_person(json.loads(r.pop("payment_data") or "null"))
-    pairs = find_pairs(rows)
+    bank = [r for r in rows if r["account_type"] == "BANK"]
+    pairs = find_pairs(bank)
+    paired = {i for p in pairs for i in p}
+    pairs += find_bill_payments([r for r in bank if r["id"] not in paired],
+                                [r for r in rows if r["account_type"] == "CREDIT"])
     with db.transaction(conn, immediate=True):
         conn.execute(
             """UPDATE transactions SET transfer_pair = NULL

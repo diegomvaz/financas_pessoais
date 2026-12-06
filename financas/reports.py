@@ -22,7 +22,11 @@ def _sql_list(values: tuple[str, ...]) -> str:
 # Categoria efetiva: a da sua regra (rules.py), senão a da Pluggy
 CATEGORY_SQL = "COALESCE(t.user_category, t.category)"
 _CATEGORY = f"COALESCE({CATEGORY_SQL}, '')"
-_IS_INTERNAL = f"{_CATEGORY} IN ({_sql_list(EXCLUDED_CATEGORIES)})"
+# Pagamento de fatura: pela categoria, ou a ponta da conta pareada com o pagamento
+# recebido no cartão (transfers.find_bill_payments)
+_IS_INTERNAL = (f"({_CATEGORY} IN ({_sql_list(EXCLUDED_CATEGORIES)}) OR EXISTS ("
+                f"SELECT 1 FROM transactions bp WHERE bp.id = t.transfer_pair"
+                f" AND bp.category IN ({_sql_list(EXCLUDED_CATEGORIES)})))")
 # Transferência entre suas contas conectadas (par encontrado em transfers.py)
 _IS_OWN_TRANSFER = "t.transfer_pair IS NOT NULL"
 _IS_INVESTMENT = f"{_CATEGORY} IN ({_sql_list(INVESTMENT_CATEGORIES)})"
@@ -151,8 +155,8 @@ def transactions(conn: sqlite3.Connection, profile: str, month: str) -> list[dic
                    CASE WHEN EXISTS (SELECT 1 FROM category_rules r WHERE r.kind = 'transaction'
                                      AND r.match = t.id AND r.profile = i.profile) THEN 'manual'
                         WHEN t.user_category IS NOT NULL THEN 'rule' ELSE 'pluggy' END AS category_source,
-                   CASE WHEN {_IS_OWN_TRANSFER} THEN 'transfer'
-                        WHEN {_IS_INTERNAL} THEN 'internal'
+                   CASE WHEN {_IS_INTERNAL} THEN 'internal'
+                        WHEN {_IS_OWN_TRANSFER} THEN 'transfer'
                         WHEN {_IS_INVESTMENT} THEN 'investment' END AS kind
             {_USER_TX} AND substr(t.date, 1, 7) = ?
             ORDER BY t.date DESC""",
