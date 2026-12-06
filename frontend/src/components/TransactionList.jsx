@@ -12,6 +12,8 @@ import {
 } from './ColumnFilters'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Switch } from '@/components/ui/switch'
+import { Label } from '@/components/ui/label'
 
 // Transações fora dos totais de receita e despesa (campo `kind` da API)
 const OUTSIDE = {
@@ -113,8 +115,29 @@ function MobileFilters({ active, sections }) {
   )
 }
 
+// Movimentações sem impacto: transferências entre suas contas e pagamentos de fatura
+const isMovement = (t) => t.kind === 'transfer' || t.kind === 'internal'
+
+// Preferência "ocultar movimentações entre suas contas", lembrada no navegador
+const HIDE_KEY = 'financas.hideTransfers'
+function useHideTransfers() {
+  const [hide, setHide] = useState(() => {
+    try { return localStorage.getItem(HIDE_KEY) === '1' } catch { return false }
+  })
+  const change = (value) => {
+    setHide(value)
+    try { localStorage.setItem(HIDE_KEY, value ? '1' : '0') } catch { /* modo privado: vale só nesta sessão */ }
+  }
+  return [hide, change]
+}
+
 // Transações do mês: tabela em telas largas, lista agrupada por dia no celular.
 export default function TransactionList({ transactions }) {
+  const [hideTransfers, setHideTransfers] = useHideTransfers()
+  const movementCount = useMemo(() => transactions.filter(isMovement).length, [transactions])
+  const visible = useMemo(
+    () => (hideTransfers ? transactions.filter((t) => !isMovement(t)) : transactions),
+    [transactions, hideTransfers])
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState(DEFAULT_SORT)
   const [filters, setFilters] = useState(EMPTY_FILTERS)
@@ -122,10 +145,10 @@ export default function TransactionList({ transactions }) {
 
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return transactions
-    return transactions.filter((t) =>
+    if (!q) return visible
+    return visible.filter((t) =>
       [t.description, categoryPt(t.category), accountText(t)].some((s) => s?.toLowerCase().includes(q)))
-  }, [transactions, query])
+  }, [visible, query])
   const filtered = useMemo(() => applyFilters(searched, filters, label), [searched, filters])
 
   // Opções das listas: do mês inteiro, para não sumirem ao filtrar
@@ -172,11 +195,21 @@ export default function TransactionList({ transactions }) {
         </div>
         <MobileFilters active={anyActive(filters)} sections={sections} />
       </div>
+      {movementCount > 0 && (
+        <div className="flex items-center gap-2">
+          <Switch id="hide-transfers" size="sm" checked={hideTransfers} onCheckedChange={setHideTransfers} />
+          <Label htmlFor="hide-transfers" className="cursor-pointer text-sm font-normal text-muted-foreground">
+            Ocultar transferências entre suas contas e pagamentos de fatura
+            <span className="tabular">({movementCount})</span>
+          </Label>
+        </div>
+      )}
       <FilterChips filters={filters} set={set} shown={filtered.length} total={searched.length} />
 
       {!filtered.length && (
         <p className="py-8 text-center text-sm text-muted-foreground">
-          {transactions.length ? 'Nenhuma transação encontrada.' : 'Nenhuma transação neste mês.'}
+          {visible.length ? 'Nenhuma transação encontrada.'
+            : transactions.length ? 'Só há transferências entre suas contas e pagamentos de fatura neste mês (ocultos).' : 'Nenhuma transação neste mês.'}
         </p>
       )}
 
@@ -187,7 +220,7 @@ export default function TransactionList({ transactions }) {
             <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{dayHeader(day)}</h3>
             <ul className="divide-y">
               {items.map((t) => (
-                <li key={t.id} className={cn('flex items-start justify-between gap-3 py-2.5', (t.kind === 'internal' || t.kind === 'transfer') && 'opacity-60')}>
+                <li key={t.id} className={cn('flex items-start justify-between gap-3 py-2.5', isMovement(t) && 'opacity-60')}>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{t.description}</p>
                     <p className="truncate text-xs text-muted-foreground">
@@ -233,7 +266,7 @@ export default function TransactionList({ transactions }) {
             </TableHeader>
             <TableBody>
               {sorted.map((t) => (
-                <TableRow key={t.id} className={cn((t.kind === 'internal' || t.kind === 'transfer') && 'text-muted-foreground')}>
+                <TableRow key={t.id} className={cn(isMovement(t) && 'text-muted-foreground')}>
                   <TableCell className="tabular text-muted-foreground">{dateShort(t.date).slice(0, 5)}</TableCell>
                   <TableCell className="max-w-72">
                     <div className="flex items-center gap-2">
