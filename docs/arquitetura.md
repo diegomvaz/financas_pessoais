@@ -215,7 +215,7 @@ gerados pela CLI do shadcn; o lint os ignora). O tema claro/escuro usa o atribut
   aberto. Gráfico, categorias e lista são memorizados (`memo`) e só re-renderizam
   quando os dados mudam.
 - **Seletor de meses**: lista fixa dos últimos 12 meses (sem meses futuros, que só
-  têm parcelas); as setas vão até o mês mais antigo com dados (`months` do
+  têm parcelas), do mais antigo (em cima) ao mais recente (embaixo); as setas vão até o mês mais antigo com dados (`months` do
   `/api/dashboard`).
 
 ## Segurança

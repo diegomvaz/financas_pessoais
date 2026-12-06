@@ -213,7 +213,8 @@ const lastMonths = (n, today = new Date()) => Array.from({ length: n }, (_, i) =
 function MonthPicker({ months: withData, value, onChange }) {
   const current = ym(new Date())
   const window_ = lastMonths(MONTH_WINDOW)  // do mais novo ao mais antigo
-  const list = window_.includes(value) ? window_ : [...window_, value].sort().reverse()
+  // Exibida do mais antigo (em cima) ao mais recente (embaixo)
+  const list = (window_.includes(value) ? window_ : [...window_, value]).toSorted()
   const oldest = withData.at(-1) ?? window_.at(-1)  // withData vem do mais novo ao mais antigo
   const older = value > oldest ? addMonths(value, -1) : null
   const newer = value < current ? addMonths(value, 1) : null
