@@ -1,4 +1,6 @@
-/* Tokens: paleta de referência (validada para daltonismo) — claro e escuro */
+/* Tokens: paleta de referência (validada para daltonismo) — claro e escuro.
+   O tema vem do atributo data-theme no <html>, definido antes da renderização
+   (script em index.html) e alternado pelo botão no topo (theme.js). */
 :root {
   color-scheme: light;
   --surface-0: #f6f6f4;
@@ -22,23 +24,21 @@
   color: var(--text-primary);
   background: var(--surface-0);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --surface-0: #111111;
-    --surface-1: #191919;
-    --border: #2e2e2e;
-    --grid: #2a2a2a;
-    --text-primary: #efefef;
-    --text-secondary: #9c9c9c;
-    --accent: #338ced;
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --good: #3cc35a;
-    --critical: #ff6b6b;
-    --warning-bg: #3a2f10;
-    --warning-text: #f5d58a;
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --surface-0: #111111;
+  --surface-1: #191919;
+  --border: #2e2e2e;
+  --grid: #2a2a2a;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --accent: #338ced;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --good: #3cc35a;
+  --critical: #ff6b6b;
+  --warning-bg: #3a2f10;
+  --warning-text: #f5d58a;
 }
 
 * { box-sizing: border-box; }
@@ -90,6 +90,8 @@ label { display: grid; gap: 0.25rem; font-size: 0.9rem; color: var(--text-second
 .topbar nav button { border: none; background: none; }
 .topbar nav button.active { background: var(--surface-0); font-weight: 600; }
 .topbar .spacer { flex: 1; }
+.theme-toggle { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.7rem; }
+.theme-toggle svg { width: 16px; height: 16px; flex: none; }
 .banner {
   background: var(--warning-bg); color: var(--warning-text);
   padding: 0.55rem 1.5rem; font-size: 0.9rem;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, setProfile } from './api'
 import Dashboard from './pages/Dashboard'
 import Settings from './pages/Settings'
+import ThemeToggle from './components/ThemeToggle'
 
 const STORAGE_KEY = 'financas.profile'
 
@@ -57,6 +58,7 @@ export default function App() {
             </select>
           </label>
         )}
+        <ThemeToggle />
       </header>
       {profile.readOnly && (
         <div className="banner">
