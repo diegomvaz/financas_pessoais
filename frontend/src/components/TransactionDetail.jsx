@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { api } from '../api'
-import { categoryPt, dateShort, dateTime, money } from '../format'
+import { categoryPt, dateTime, dateWithWeekday, money } from '../format'
 import {
   bankLabel, billMonth, cardPaymentTypeLabel, dateWithTime, feeLabel, formatCnpj, mccLabel, operationLabel,
   paymentMethodLabel, statusLabel, transactionMoment,
@@ -39,7 +39,7 @@ export default function TransactionDetail({ t, onClose, categories, onChanged, e
       <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="break-words">{d.description}</DialogTitle>
-          <DialogDescription>{moment ?? dateShort(d.date)} · {accountText(d)}</DialogDescription>
+          <DialogDescription>{moment ?? dateWithWeekday(d.date)} · {accountText(d)}</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -104,7 +104,7 @@ function Summary({ d, raw, moment, categories, editable, onChanged }) {
   const sameInfo = opInfo && op && opInfo.replaceAll('_', ' ').toLowerCase() === op.toLowerCase()
   return (
     <Section title="Resumo" rows={[
-      ['Data', moment ?? dateShort(d.date)],
+      ['Data', moment ?? dateWithWeekday(d.date)],
       ['Conta', [d.connector_name, accountText(d)].filter(Boolean).join(' · ')],
       ['Categoria', <CategoryPicker key="c" t={d} categories={categories} onChanged={onChanged} editable={editable} />],
       ['Origem da categoria', d.rule ? ruleText(d.rule) : 'Pluggy'],
@@ -202,7 +202,7 @@ function Pair({ d }) {
   const title = d.kind === 'internal' ? 'Pagamento de fatura pareado' : 'Outra ponta da transferência'
   return (
     <Section title={title} rows={[
-      ['Data', dateShort(p.date)],
+      ['Data', dateWithWeekday(p.date)],
       ['Descrição', p.description],
       ['Conta', accountText(p)],
       ['Valor', `${p.flow > 0 ? '+' : '−'} ${money(Math.abs(p.flow))}`],

@@ -1,5 +1,6 @@
 // Funções puras do modal de detalhes da transação: traduzem os códigos que a Pluggy
 // manda no JSON bruto (`raw`). Código desconhecido aparece como veio, legível.
+import { weekday } from './format'
 
 const humanize = (code) => {
   const s = String(code).replaceAll('_', ' ').toLowerCase()
@@ -112,16 +113,16 @@ export function transactionMoment(raw, fallbackDate) {
   if (Number.isNaN(d.getTime())) return null
   const t = timeFmt.format(d)
   if (t === '00:00:00' || t === '23:59:59') return null
-  return dateTimeFmt.format(d).replace(',', ' às')
+  return `${weekday(d, TZ)}, ${dateTimeFmt.format(d).replace(',', ' às')}`
 }
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' })
-// Data e hora de Brasília ("05/10/2026 às 19:10"); sem horário (meia-noite), só a data
+// Data e hora de Brasília ("segunda, 05/10/2026 às 19:10"); sem horário (meia-noite), só a data
 export const dateWithTime = (iso) => {
   if (!iso) return null
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return null
-  return transactionMoment({ date: iso }) ?? dateFmt.format(d)
+  return transactionMoment({ date: iso }) ?? `${weekday(d, TZ)}, ${dateFmt.format(d)}`
 }
 
 // "2027-05" -> "maio de 2027"

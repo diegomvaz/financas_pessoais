@@ -24,6 +24,11 @@ export const dateShort = (iso) => {
   const [y, m, d] = iso.slice(0, 10).split('-')
   return `${d}/${m}/${y}`
 }
+// Dia da semana sem "-feira": "segunda", "sábado"
+export const weekday = (date, timeZone = 'UTC') =>
+  date.toLocaleDateString('pt-BR', { weekday: 'long', timeZone }).replace('-feira', '')
+// "segunda, 05/10/2026": o dia da semana da data do ISO (a mesma de `dateShort`)
+export const dateWithWeekday = (iso) => `${weekday(new Date(`${iso.slice(0, 10)}T12:00:00Z`))}, ${dateShort(iso)}`
 export const dateTime = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR') : '—')
 // "Abril de 2027"
 export const monthTitle = (ym) => {
