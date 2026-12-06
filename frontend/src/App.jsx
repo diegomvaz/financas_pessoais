@@ -1,59 +1,62 @@
-import { PluggyConnect } from 'react-pluggy-connect'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { api } from './api'
+import Dashboard from './pages/Dashboard'
+import Login from './pages/Login'
+import Settings from './pages/Settings'
 
 export default function App() {
-  const [connectToken, setConnectToken] = useState('')
-  const [error, setError] = useState('')
-  const [items, setItems] = useState([])
+  const [config, setConfig] = useState(null)
+  const [user, setUser] = useState(undefined) // undefined = carregando, null = deslogado
+  const [page, setPage] = useState('dashboard')
 
-  async function openWidget() {
-    setError('')
-    try {
-      const res = await fetch('/api/connect-token', { method: 'POST' })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || res.statusText)
-      setConnectToken(data.accessToken)
-    } catch (e) {
-      setError(`Erro ao gerar connect token: ${e.message}`)
-    }
+  const refreshUser = () => api.get('/api/me').then(setUser).catch(() => setUser(null))
+
+  useEffect(() => {
+    api.get('/api/config').then(async (cfg) => {
+      setConfig(cfg)
+      const current = await api.get('/api/me').catch(() => null)
+      // Link direto para a demonstração (https://seu-dominio/#demo), só para quem não está logado
+      if (!current && window.location.hash === '#demo' && cfg.demoEnabled) {
+        history.replaceState(null, '', window.location.pathname)
+        setUser(await api.post('/api/auth/demo').catch(() => null))
+        return
+      }
+      setUser(current)
+    }).catch(() => setUser(null))
+  }, [])
+
+  async function logout() {
+    await api.post('/api/auth/logout').catch(() => {})
+    setUser(null)
+    setPage('dashboard')
   }
 
+  if (user === undefined || !config) return <p className="muted" style={{ padding: '1.5rem' }}>Carregando…</p>
+  if (!user) return <Login config={config} onLogin={(u) => { setUser(u); setPage('dashboard') }} />
+
   return (
-    <main style={{ fontFamily: 'sans-serif', padding: 24, maxWidth: 640 }}>
-      <h1>Finanças pessoais</h1>
-      <button onClick={openWidget}>Conectar banco</button>
-
-      {error && <p style={{ color: 'crimson' }}>{error}</p>}
-
-      {items.length > 0 && (
-        <>
-          <h2>Conexões criadas</h2>
-          <p>Copie os IDs para PLUGGY_ITEM_IDS no .env:</p>
-          <ul>
-            {items.map((item) => (
-              <li key={item.id}>
-                {item.connector?.name}: <code>{item.id}</code>
-              </li>
-            ))}
-          </ul>
-        </>
+    <>
+      <header className="topbar">
+        <strong>Finanças pessoais</strong>
+        <nav>
+          <button className={page === 'dashboard' ? 'active' : ''} onClick={() => setPage('dashboard')}>Painel</button>
+          <button className={page === 'settings' ? 'active' : ''} onClick={() => setPage('settings')}>Configurações</button>
+        </nav>
+        <span className="spacer" />
+        <span className="muted small">{user.isDemo ? 'Demonstração' : user.email}</span>
+        <button onClick={logout}>{user.isDemo ? 'Sair da demonstração' : 'Sair'}</button>
+      </header>
+      {user.isDemo && (
+        <div className="banner">
+          Você está vendo uma <b>demonstração</b> com dados fictícios do ambiente de testes da Pluggy.
+          {config.signupEnabled && ' Crie uma conta para conectar seus próprios bancos.'}
+        </div>
       )}
-
-      {connectToken && (
-        <PluggyConnect
-          connectToken={connectToken}
-          includeSandbox={true}
-          onSuccess={({ item }) => {
-            console.log('Conectado!', item)
-            setItems((prev) => [...prev, item])
-          }}
-          onError={(err) => {
-            console.error('Falha na conexão', err)
-            setError(`Falha na conexão: ${err.message || JSON.stringify(err)}`)
-          }}
-          onClose={() => setConnectToken('')}
-        />
-      )}
-    </main>
+      <main>
+        {page === 'dashboard'
+          ? <Dashboard user={user} goToSettings={() => setPage('settings')} />
+          : <Settings user={user} refreshUser={refreshUser} onLogout={() => { setUser(null); setPage('dashboard') }} />}
+      </main>
+    </>
   )
 }

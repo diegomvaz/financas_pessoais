@@ -1,4 +1,4 @@
-# Deploy no Coolify (build pack "Docker Compose").
+# Deploy no Coolify (build pack "Docker Compose"). Detalhes em docs/deploy.md.
 # - Defina o domínio só no serviço "web" (porta 80) pela interface do Coolify.
 # - As variáveis ${...:?} aparecem como obrigatórias na aba Environment Variables.
 services:
@@ -9,8 +9,6 @@ services:
       - "80"
     environment:
       API_UPSTREAM: api:5000
-      BASIC_AUTH_USER: ${BASIC_AUTH_USER:?defina BASIC_AUTH_USER}
-      BASIC_AUTH_PASSWORD: ${BASIC_AUTH_PASSWORD:?defina BASIC_AUTH_PASSWORD}
     depends_on:
       api:
         condition: service_healthy
@@ -26,9 +24,13 @@ services:
     expose:
       - "5000"
     environment:
-      CLIENT_ID: ${CLIENT_ID:?defina CLIENT_ID}
-      CLIENT_SECRET: ${CLIENT_SECRET:?defina CLIENT_SECRET}
-      PLUGGY_ITEM_IDS: ${PLUGGY_ITEM_IDS:-}
+      SECRET_KEY: ${SECRET_KEY:?defina SECRET_KEY}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?defina ENCRYPTION_KEY}
+      DEMO_CLIENT_ID: ${DEMO_CLIENT_ID:-}
+      DEMO_CLIENT_SECRET: ${DEMO_CLIENT_SECRET:-}
+      DEMO_ITEM_IDS: ${DEMO_ITEM_IDS:-}
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
     volumes:
       - financas-data:/app/data
     healthcheck:
@@ -36,28 +38,23 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 15s
 
   sync:
     build: .
     restart: unless-stopped
+    command: ["python", "-m", "financas.sync", "--loop"]
     environment:
-      CLIENT_ID: ${CLIENT_ID:?defina CLIENT_ID}
-      CLIENT_SECRET: ${CLIENT_SECRET:?defina CLIENT_SECRET}
-      PLUGGY_ITEM_IDS: ${PLUGGY_ITEM_IDS:-}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?defina ENCRYPTION_KEY}
+      DEMO_CLIENT_ID: ${DEMO_CLIENT_ID:-}
+      DEMO_CLIENT_SECRET: ${DEMO_CLIENT_SECRET:-}
+      DEMO_ITEM_IDS: ${DEMO_ITEM_IDS:-}
       SYNC_INTERVAL_SECONDS: ${SYNC_INTERVAL_SECONDS:-21600}  # 6h
     volumes:
       - financas-data:/app/data
-    # Roda o sync em loop; uma falha é registrada no log e não derruba o container
-    command:
-      - sh
-      - -c
-      - |
-        while true; do
-          echo "[$$(date -Iseconds)] iniciando sync"
-          python sync.py || echo "[$$(date -Iseconds)] sync falhou"
-          sleep "$$SYNC_INTERVAL_SECONDS"
-        done
+    depends_on:
+      api:
+        condition: service_healthy  # a api cria/migra o banco
 
 volumes:
   financas-data:

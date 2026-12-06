@@ -1,6 +1,4 @@
 """Cliente mínimo da API da Pluggy (https://docs.pluggy.ai)."""
-import os
-
 import requests
 
 BASE_URL = "https://api.pluggy.ai"
@@ -8,13 +6,12 @@ TIMEOUT = 30
 
 
 class PluggyClient:
-    def __init__(self, client_id: str | None = None, client_secret: str | None = None):
+    """Autentica com as credenciais de UMA aplicação Pluggy (de um usuário)."""
+
+    def __init__(self, client_id: str, client_secret: str):
         r = requests.post(
             f"{BASE_URL}/auth",
-            json={
-                "clientId": client_id or os.environ["CLIENT_ID"],
-                "clientSecret": client_secret or os.environ["CLIENT_SECRET"],
-            },
+            json={"clientId": client_id, "clientSecret": client_secret},
             timeout=TIMEOUT,
         )
         r.raise_for_status()
