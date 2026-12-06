@@ -77,9 +77,9 @@ items 1───n accounts 1───n transactions
 
 - Cada item pertence a um só perfil. Um Item ID que já está em outro perfil é recusado (409).
 - As exclusões são em cascata: remover um item apaga suas contas e transações.
-- A versão do schema fica em `PRAGMA user_version` (atual: 2). As migrações
-  recriam as tabelas, porque os dados são só um cache da Pluggy e voltam no
-  próximo sync.
+- A versão do schema fica em `PRAGMA user_version` (atual: 3). A migração 2 → 3
+  só adiciona a coluna `transfer_pair`. Bancos mais antigos são recriados, porque
+  os dados são só um cache da Pluggy e voltam no próximo sync.
 
 ## Sincronização
 
@@ -133,9 +133,13 @@ pendente cancelada) continua no banco local.
     mais numerosas que pagamentos.
   - A lista de transações recebe `flow`, o valor do ponto de vista do seu bolso
     (positivo entrou, negativo saiu). É ele que define o sinal exibido.
-- **Transferências entre contas suas** (`Same person transfer`) contam como receita
-  ou despesa. Enquanto nem todas as suas contas estiverem conectadas, elas trazem
-  dinheiro de fora.
+- **Transferências entre suas contas conectadas não contam** (`financas/transfers.py`).
+  O app forma pares: uma saída numa conta bancária e a entrada do mesmo valor, ao
+  centavo, em outra conta bancária do mesmo perfil, com até 3 dias de diferença. As
+  duas pontas precisam ter categoria de transferência na Pluggy. Os pares ficam em
+  `transactions.transfer_pair`, são recalculados a cada sync e aparecem na lista
+  como "entre suas contas". Uma transferência para terceiros, ou vinda de uma conta
+  que não está conectada, não tem par e continua contando.
 - **Investimentos ficam fora de receitas e despesas**: aplicar (inclusive comprar
   cripto, que a Pluggy classifica como `Variable income`) e resgatar só mudam o
   dinheiro de lugar. O painel mostra à parte o saldo do mês ("R$ X investidos" ou

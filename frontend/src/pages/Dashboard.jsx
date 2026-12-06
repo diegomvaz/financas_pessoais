@@ -104,7 +104,7 @@ export default function Dashboard({ profile, goToSettings }) {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Despesas por categoria</CardTitle>
-            <CardDescription>{monthTitle(data.month)} · sem fatura e investimentos</CardDescription>
+            <CardDescription>{monthTitle(data.month)} · sem fatura, investimentos e transferências entre suas contas</CardDescription>
           </CardHeader>
           <CardContent><CategoryBars categories={summary.categories} /></CardContent>
         </Card>

@@ -21,9 +21,11 @@ def _sql_list(values: tuple[str, ...]) -> str:
 
 _CATEGORY = "COALESCE(t.category, '')"
 _IS_INTERNAL = f"{_CATEGORY} IN ({_sql_list(EXCLUDED_CATEGORIES)})"
+# Transferência entre suas contas conectadas (par encontrado em transfers.py)
+_IS_OWN_TRANSFER = "t.transfer_pair IS NOT NULL"
 _IS_INVESTMENT = f"{_CATEGORY} IN ({_sql_list(INVESTMENT_CATEGORIES)})"
 # Entra nos totais de receita e despesa
-_EXCLUDED_SQL = f"NOT ({_IS_INTERNAL} OR {_IS_INVESTMENT})"
+_EXCLUDED_SQL = f"NOT ({_IS_OWN_TRANSFER} OR {_IS_INTERNAL} OR {_IS_INVESTMENT})"
 
 # Receita x despesa:
 # - Conta (BANK etc.): o sinal decide. Positivo entrou, negativo saiu.
@@ -132,11 +134,13 @@ def transactions(conn: sqlite3.Connection, profile: str, month: str) -> list[dic
     rows = conn.execute(
         f"""SELECT t.id, t.date, t.description, t.amount, {FLOW_SQL} AS flow, t.type, t.category, t.status,
                    a.name AS account_name, a.type AS account_type,
-                   CASE WHEN {_IS_INTERNAL} THEN 'internal'
+                   CASE WHEN {_IS_OWN_TRANSFER} THEN 'transfer'
+                        WHEN {_IS_INTERNAL} THEN 'internal'
                         WHEN {_IS_INVESTMENT} THEN 'investment' END AS kind
             {_USER_TX} AND substr(t.date, 1, 7) = ?
             ORDER BY t.date DESC""",
         (profile, month),
     ).fetchall()
-    # kind: 'internal' (pagamento de fatura) e 'investment' ficam fora dos totais
+    # kind: 'transfer' (entre suas contas), 'internal' (pagamento de fatura) e
+    # 'investment' ficam fora dos totais
     return [dict(r) for r in rows]

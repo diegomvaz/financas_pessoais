@@ -12,7 +12,7 @@ DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "financas.db
 def db_path() -> Path:
     return Path(os.getenv("DB_PATH") or DEFAULT_DB_PATH)
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS items (
@@ -48,7 +48,8 @@ SCHEMA = [
         type            TEXT,                       -- DEBIT / CREDIT (no cartão nem sempre indica a direção)
         status          TEXT,                       -- POSTED / PENDING
         raw             TEXT NOT NULL,              -- JSON completo da Pluggy
-        synced_at       TEXT NOT NULL
+        synced_at       TEXT NOT NULL,
+        transfer_pair   TEXT                        -- outra ponta de uma transferência entre suas contas (transfers.py)
     )""",
     "CREATE INDEX IF NOT EXISTS idx_items_profile ON items(profile)",
     "CREATE INDEX IF NOT EXISTS idx_accounts_item ON accounts(item_id)",
@@ -88,12 +89,16 @@ def migrate(conn: sqlite3.Connection) -> None:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version >= SCHEMA_VERSION:
             return
-        # Versões anteriores (0: usuário único; 1: multiusuário com tabela users).
-        # Os dados são só um cache da Pluggy: recria e o sync baixa tudo de novo.
-        for table in ("transactions", "accounts", "items", "users"):
-            conn.execute(f"DROP TABLE IF EXISTS {table}")
-        for stmt in SCHEMA:
-            conn.execute(stmt)
+        if version == 2:
+            # 2 -> 3: pares de transferência entre suas contas (preenchidos no próximo sync)
+            conn.execute("ALTER TABLE transactions ADD COLUMN transfer_pair TEXT")
+        else:
+            # Versões antigas (0: usuário único; 1: multiusuário com tabela users).
+            # Os dados são só um cache da Pluggy: recria e o sync baixa tudo de novo.
+            for table in ("transactions", "accounts", "items", "users"):
+                conn.execute(f"DROP TABLE IF EXISTS {table}")
+            for stmt in SCHEMA:
+                conn.execute(stmt)
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 

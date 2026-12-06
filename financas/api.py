@@ -16,7 +16,7 @@ import requests
 from dotenv import load_dotenv
 from flask import Flask, abort, g, jsonify, request
 
-from . import db, profiles, reports, sync
+from . import db, profiles, reports, sync, transfers
 
 load_dotenv()
 
@@ -27,6 +27,8 @@ app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 _conn = db.connect()
 db.migrate(_conn)
 sync.ensure_env_items(_conn)
+for _p in profiles.enabled_profiles():  # pares de transferência (ex.: logo após migrar o banco)
+    transfers.match_transfers(_conn, _p.id)
 _conn.close()
 
 

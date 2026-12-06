@@ -8,6 +8,7 @@ import { categoryPt, dateShort, dayHeader, money } from '../format'
 
 // Transações fora dos totais de receita e despesa (campo `kind` da API)
 const OUTSIDE = {
+  transfer: { label: 'entre suas contas', hint: 'Transferência entre suas contas conectadas: o dinheiro só muda de conta, então não entra no total' },
   internal: { label: 'fora do total', hint: 'Pagamento de fatura: os gastos já contam no cartão, então não entra no total' },
   investment: { label: 'investimento', hint: 'Aplicação ou resgate: o dinheiro muda de lugar, então não é receita nem despesa' },
 }
@@ -80,7 +81,7 @@ export default function TransactionList({ transactions }) {
             <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{dayHeader(day)}</h3>
             <ul className="divide-y">
               {items.map((t) => (
-                <li key={t.id} className={cn('flex items-start justify-between gap-3 py-2.5', t.kind === 'internal' && 'opacity-60')}>
+                <li key={t.id} className={cn('flex items-start justify-between gap-3 py-2.5', (t.kind === 'internal' || t.kind === 'transfer') && 'opacity-60')}>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{t.description}</p>
                     <p className="truncate text-xs text-muted-foreground">
@@ -112,7 +113,7 @@ export default function TransactionList({ transactions }) {
             </TableHeader>
             <TableBody>
               {filtered.map((t) => (
-                <TableRow key={t.id} className={cn(t.kind === 'internal' && 'text-muted-foreground')}>
+                <TableRow key={t.id} className={cn((t.kind === 'internal' || t.kind === 'transfer') && 'text-muted-foreground')}>
                   <TableCell className="tabular text-muted-foreground">{dateShort(t.date).slice(0, 5)}</TableCell>
                   <TableCell className="max-w-72">
                     <div className="flex items-center gap-2">
