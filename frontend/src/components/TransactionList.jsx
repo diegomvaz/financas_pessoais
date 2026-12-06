@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils'
 import { categoryPt, dateShort, dayHeader, money } from '../format'
 import { DEFAULT_SORT, nextSort, sortRows } from '../sort'
-import { CLEAR, EMPTY_FILTERS, applyFilters, anyActive, isActive, optionsOf } from '../filters'
+import { CLEAR, applyFilters, anyActive, isActive, optionsOf } from '../filters'
 import {
   DateFilter, DescriptionFilter, FilterButton, FilterChips, ListFilterSection, ValueFilter,
 } from './ColumnFilters'
@@ -139,7 +139,10 @@ function useHideTransfers() {
 // Transações do mês: tabela em telas largas, lista agrupada por dia no celular.
 // memo: só re-renderiza quando as transações (ou categorias) mudam, não a cada clique no painel
 const NO_CATEGORIES = []
-export default memo(function TransactionList({ transactions, categories = NO_CATEGORIES, onChanged, editable = false }) {
+// Os filtros ficam no painel (`filters`/`onFiltersChange`), que os muda também ao
+// clicar numa barra de "Despesas por categoria"
+export default memo(function TransactionList({ transactions, categories = NO_CATEGORIES, onChanged, editable = false,
+  filters, onFiltersChange }) {
   // Só o layout da tela atual é montado (tabela ou lista do celular): centenas de
   // linhas em dobro deixavam a troca de mês lenta
   const wide = useMediaQuery('(min-width: 768px)')
@@ -150,8 +153,7 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
     [transactions, hideTransfers])
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState(DEFAULT_SORT)
-  const [filters, setFilters] = useState(EMPTY_FILTERS)
-  const set = (partial) => setFilters((f) => ({ ...f, ...partial }))
+  const set = (partial) => onFiltersChange((f) => ({ ...f, ...partial }))
 
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase()

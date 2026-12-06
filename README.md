@@ -17,7 +17,7 @@ variáveis `PLUGGY_*` nem chegam aos containers.
 ## Funcionalidades
 
 - Painel: saldo em contas, receitas e despesas do mês, evolução de 6 meses,
-  despesas por categoria, contas e transações; tema claro e escuro; feito também para celular
+  despesas por categoria (clique para filtrar a lista), contas e transações; tema claro e escuro; feito também para celular
 - Totais sem dupla contagem: pagamento de fatura, transferências entre suas contas
   e investimentos ficam fora de receitas e despesas
 - Lista de transações com busca, ordenação por várias colunas (Ctrl+clique),

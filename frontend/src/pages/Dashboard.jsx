@@ -6,6 +6,7 @@ import MonthlyChart from '../components/MonthlyChart'
 import RefreshButton from '../components/RefreshButton'
 import TransactionList from '../components/TransactionList'
 import { money, monthShort, monthTitle, timeAgo, dateTime } from '../format'
+import { EMPTY_FILTERS } from '../filters'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -26,6 +27,16 @@ export default function Dashboard({ profile, goToSettings }) {
   const [reload, setReload] = useState(0)
   const [notice, setNotice] = useState(null)
   const [, startTransition] = useTransition()
+  // Filtros da lista de transações; o clique numa barra de categoria filtra por ela
+  const [txFilters, setTxFilters] = useState(EMPTY_FILTERS)
+  const txCard = useRef(null)
+  const filterCategory = useCallback((label) => {
+    setTxFilters((f) => {
+      const only = f.categories.length === 1 && f.categories[0] === label
+      return { ...f, categories: only ? [] : [label] }  // clicar de novo tira o filtro
+    })
+    txCard.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [])
 
   // Cache por mês (promessas): voltar a um mês já visto e ir para os vizinhos,
   // que são pré-carregados, é instantâneo. Esvazia quando os dados mudam.
@@ -150,19 +161,20 @@ export default function Dashboard({ profile, goToSettings }) {
             <CardTitle>Despesas por categoria</CardTitle>
             <CardDescription>{monthTitle(data.month)} · sem fatura, investimentos e transferências entre suas contas</CardDescription>
           </CardHeader>
-          <CardContent><CategoryBars categories={summary.categories} /></CardContent>
+          <CardContent><CategoryBars categories={summary.categories} selected={txFilters.categories}
+            onSelect={filterCategory} /></CardContent>
         </Card>
       </section>
 
       {/* Transações */}
-      <Card>
+      <Card ref={txCard} className="scroll-mt-4">
         <CardHeader>
           <CardTitle>Transações</CardTitle>
           <CardDescription>{monthTitle(data.month)}</CardDescription>
           <CardAction><Badge variant="secondary" className="tabular">{txs.length}</Badge></CardAction>
         </CardHeader>
         <CardContent><TransactionList transactions={txs} categories={categories} editable={!profile.readOnly}
-          onChanged={refresh} /></CardContent>
+          onChanged={refresh} filters={txFilters} onFiltersChange={setTxFilters} /></CardContent>
       </Card>
 
       </div>

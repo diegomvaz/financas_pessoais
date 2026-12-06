@@ -218,6 +218,9 @@ gerados pela CLI do shadcn; o lint os ignora). O tema claro/escuro usa o atribut
   lista por dia abaixo disso), e o menu de categoria de cada linha só é criado ao ser
   aberto. Gráfico, categorias e lista são memorizados (`memo`) e só re-renderizam
   quando os dados mudam.
+- **Filtro pelas categorias**: os filtros da lista ficam no painel (`Dashboard.jsx`);
+  clicar numa barra de "Despesas por categoria" marca só aquela categoria no filtro
+  da coluna Categoria e rola até a lista. Clicar de novo tira o filtro.
 - **Seletor de meses**: lista fixa dos últimos 12 meses (sem meses futuros, que só
   têm parcelas), do mais antigo (em cima) ao mais recente (embaixo); as setas vão até o mês mais antigo com dados (`months` do
   `/api/dashboard`).
