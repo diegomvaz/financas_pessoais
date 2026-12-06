@@ -221,7 +221,7 @@ gerados pela CLI do shadcn; o lint os ignora). O tema claro/escuro usa o atribut
   roda em `startTransition`. O cache é esvaziado ao atualizar os dados ou trocar uma
   categoria. Respostas de um mês que já não é o escolhido são descartadas.
 - **Lista de transações**: monta só o layout da tela atual (tabela a partir de 768 px,
-  lista por dia abaixo disso), e o menu de categoria de cada linha só é criado ao ser
+  lista por dia abaixo disso, ou corrida quando ordenada por outra coluna que não a data), e o menu de categoria de cada linha só é criado ao ser
   aberto. Gráfico, categorias e lista são memorizados (`memo`) e só re-renderizam
   quando os dados mudam.
 - **Detalhes da transação** (`TransactionDetail.jsx`): clicar numa linha (ou na

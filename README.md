@@ -21,7 +21,7 @@ variáveis `PLUGGY_*` nem chegam aos containers.
   despesas por categoria (clique para filtrar a lista), contas e transações; tema claro e escuro; feito também para celular
 - Totais sem dupla contagem: pagamento de fatura, transferências entre suas contas
   e investimentos ficam fora de receitas e despesas
-- Lista de transações com busca, ordenação por várias colunas (Ctrl+clique),
+- Lista de transações com busca, ordenação por várias colunas (Ctrl+clique; no celular, por um menu),
   filtros por coluna, final do cartão usado e opção de ocultar transferências e faturas
 - Detalhes de cada transação num modal: horário, quem pagou e quem recebeu (PIX, TED,
   boleto), estabelecimento, parcelas e fatura do cartão, regra que deu a categoria e o JSON da Pluggy

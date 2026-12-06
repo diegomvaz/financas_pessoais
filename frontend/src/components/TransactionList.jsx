@@ -11,6 +11,9 @@ import {
   DateFilter, DescriptionFilter, FilterButton, FilterChips, ListFilterSection, ValueFilter,
 } from './ColumnFilters'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
@@ -123,6 +126,41 @@ function MobileFilters({ active, sections, onOpenChange }) {
   )
 }
 
+// Celular: ordenação por um menu, uma coluna por vez (a tabela soma colunas com Ctrl+clique)
+const MOBILE_SORTS = [
+  { key: 'date', dir: 'desc', label: 'Data: mais recente' },
+  { key: 'date', dir: 'asc', label: 'Data: mais antiga' },
+  { key: 'value', dir: 'asc', label: 'Maiores saídas' },
+  { key: 'value', dir: 'desc', label: 'Maiores entradas' },
+  { key: 'description', dir: 'asc', label: 'Descrição (A–Z)' },
+  { key: 'category', dir: 'asc', label: 'Categoria (A–Z)' },
+  { key: 'account', dir: 'asc', label: 'Conta (A–Z)' },
+]
+const sortId = (s) => `${s.key}:${s.dir}`
+function MobileSort({ sort, onChange, active }) {
+  // Ordem vinda da tabela com várias colunas: nenhuma opção marcada
+  const value = sort.length === 1 ? sortId(sort[0]) : ''
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant={active ? 'secondary' : 'outline'} size="icon" className="md:hidden" aria-label="Ordenar"
+          title="Ordenar">
+          <ArrowUpDown />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuLabel>Ordenar por</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={value}
+          onValueChange={(v) => { const o = MOBILE_SORTS.find((m) => sortId(m) === v); onChange([{ key: o.key, dir: o.dir }]) }}>
+          {MOBILE_SORTS.map((o) => (
+            <DropdownMenuRadioItem key={sortId(o)} value={sortId(o)}>{o.label}</DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 // Movimentações sem impacto: transferências entre suas contas e pagamentos de fatura
 const isMovement = (t) => t.kind === 'transfer' || t.kind === 'internal'
 
@@ -200,16 +238,36 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
 
   const sorted = useMemo(() => sortRows(filtered, sort, BY_KEY), [filtered, sort])
   const isDefaultSort = sort.length === 1 && sort[0].key === 'date' && sort[0].dir === 'desc'
+  // Só a tabela (telas largas) ordena pelo cabeçalho
+  const showResetSort = wide && searched.length > 0 && !isDefaultSort
 
+  // Celular: agrupada por dia quando a ordem é por data; nas outras, lista corrida
+  const byDate = sort.length === 1 && sort[0].key === 'date'
   const byDay = useMemo(() => {
+    if (!byDate) return null
     const groups = new Map()
-    for (const t of filtered) {
+    for (const t of sorted) {
       const day = t.date.slice(0, 10)
       if (!groups.has(day)) groups.set(day, [])
       groups.get(day).push(t)
     }
     return [...groups]
-  }, [filtered])
+  }, [sorted, byDate])
+  const mobileRow = (t, showDate) => (
+    <li key={t.id} onClick={openRow(t)}
+      className={cn('flex cursor-pointer items-start justify-between gap-3 py-2.5', isMovement(t) && 'opacity-60')}>
+      <div className="min-w-0">
+        <DetailButton t={t} onOpen={setOpened} className="block w-full truncate text-sm font-medium" />
+        <p className="truncate text-xs text-muted-foreground">
+          {showDate && <span className="tabular">{dateShort(t.date).slice(0, 5)} · </span>}
+          <CategoryPicker t={t} categories={categories} onChanged={onChanged} editable={editable} hint={ruleHint(t)} /> · {accountText(t)}
+          {t.status === 'PENDING' && <> · <span className="text-foreground/70">pendente</span></>}
+          {OUTSIDE[t.kind] && <> · {OUTSIDE[t.kind].label}</>}
+        </p>
+      </div>
+      <Amount t={t} className="text-sm" />
+    </li>
+  )
 
   return (
     <div className="space-y-4">
@@ -228,14 +286,25 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
           />
         </div>
         <MobileFilters active={anyActive(filters)} sections={sections} onOpenChange={setHolding} />
+        <MobileSort sort={sort} onChange={setSort} active={!isDefaultSort} />
       </div>
-      {movementCount > 0 && (
+      {(movementCount > 0 || showResetSort) && (
         <div className="flex items-center gap-2">
-          <Switch id="hide-transfers" size="sm" checked={hideTransfers} onCheckedChange={setHideTransfers} />
-          <Label htmlFor="hide-transfers" className="cursor-pointer text-sm font-normal text-muted-foreground">
-            Ocultar transferências entre suas contas e pagamentos de fatura
-            <span className="tabular">({movementCount})</span>
-          </Label>
+          {movementCount > 0 && (
+            <>
+              <Switch id="hide-transfers" size="sm" checked={hideTransfers} onCheckedChange={setHideTransfers} />
+              <Label htmlFor="hide-transfers" className="cursor-pointer text-sm font-normal text-muted-foreground">
+                Ocultar transferências entre suas contas e pagamentos de fatura
+                <span className="tabular">({movementCount})</span>
+              </Label>
+            </>
+          )}
+          {showResetSort && (
+            <button type="button" onClick={() => setSort(DEFAULT_SORT)}
+              className="ml-auto shrink-0 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+              Voltar à ordem por data
+            </button>
+          )}
         </div>
       )}
       <FilterChips filters={filters} set={set} shown={filtered.length} total={searched.length} />
@@ -243,47 +312,24 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
 
       {/* Resultados: mantêm a altura enquanto se digita um filtro (ver `holding`) */}
       <div ref={resultsRef} className="space-y-4" style={holding ? { minHeight: heldHeight.current } : undefined}>
-      {/* Celular: lista por dia */}
-      {!wide && (
+      {/* Celular: lista por dia (ou corrida, se ordenada por outra coluna) */}
+      {!wide && (byDay ? (
       <div className="space-y-5">
         {byDay.map(([day, items]) => (
           <section key={day}>
             <h3 className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{dayHeader(day)}</h3>
-            <ul className="divide-y">
-              {items.map((t) => (
-                <li key={t.id} onClick={openRow(t)}
-                  className={cn('flex cursor-pointer items-start justify-between gap-3 py-2.5', isMovement(t) && 'opacity-60')}>
-                  <div className="min-w-0">
-                    <DetailButton t={t} onOpen={setOpened} className="block w-full truncate text-sm font-medium" />
-                    <p className="truncate text-xs text-muted-foreground">
-                      <CategoryPicker t={t} categories={categories} onChanged={onChanged} editable={editable} hint={ruleHint(t)} /> · {accountText(t)}
-                      {t.status === 'PENDING' && <> · <span className="text-foreground/70">pendente</span></>}
-                      {OUTSIDE[t.kind] && <> · {OUTSIDE[t.kind].label}</>}
-                    </p>
-                  </div>
-                  <Amount t={t} className="text-sm" />
-                </li>
-              ))}
-            </ul>
+            <ul className="divide-y">{items.map((t) => mobileRow(t, false))}</ul>
           </section>
         ))}
       </div>
-      )}
+      ) : (
+        <ul className="divide-y">{sorted.map((t) => mobileRow(t, true))}</ul>
+      ))}
 
       {/* Telas largas: tabela */}
       {wide && searched.length > 0 && (
         // o cabeçalho (com os filtros das colunas) fica mesmo sem resultados
         <div>
-          {!isDefaultSort && (
-            <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
-              <span>
-                Ordenado por {sort.map((x) => `${BY_KEY[x.key].label.toLowerCase()} (${x.dir === 'asc' ? 'crescente' : 'decrescente'})`).join(', depois ')}
-              </span>
-              <button type="button" className="underline-offset-2 hover:text-foreground hover:underline" onClick={() => setSort(DEFAULT_SORT)}>
-                Voltar à ordem por data
-              </button>
-            </div>
-          )}
           <Table>
             <TableHeader>
               <TableRow>

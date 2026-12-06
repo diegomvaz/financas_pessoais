@@ -5,13 +5,15 @@ const opposite = (dir) => (dir === 'asc' ? 'desc' : 'asc')
 
 /**
  * Próxima ordenação ao clicar numa coluna.
- * - Clique: ordena só por ela; se já era a única, inverte o sentido.
+ * - Clique: ordena só por ela; o segundo inverte o sentido; o terceiro volta à
+ *   ordem padrão. Na coluna da ordem padrão (data), o segundo clique já volta a ela.
  * - Ctrl+clique (⌘ no Mac): soma a coluna às outras; de novo inverte; na terceira, tira.
  */
 export function nextSort(sort, key, multi, columns) {
   const current = sort.find((s) => s.key === key)
   if (!multi) {
-    return [{ key, dir: current && sort.length === 1 ? opposite(current.dir) : columns[key].first }]
+    if (!current || sort.length > 1) return [{ key, dir: columns[key].first }]
+    return current.dir === columns[key].first ? [{ key, dir: opposite(current.dir) }] : DEFAULT_SORT
   }
   if (!current) return [...sort, { key, dir: columns[key].first }]
   if (current.dir === columns[key].first) return sort.map((s) => (s.key === key ? { key, dir: opposite(s.dir) } : s))

@@ -84,9 +84,12 @@ os vizinhos do mês atual ficam guardados, então abrem na hora.
 ### Lista de transações
 
 - **Buscar**: o campo no topo procura na descrição, na categoria e na conta.
-- **Ordenar**: clique no cabeçalho de uma coluna; clique de novo para inverter. Com
+- **Ordenar**: clique no cabeçalho de uma coluna; clique de novo para inverter e
+  uma terceira vez para voltar à ordem por data. Com
   **Ctrl** (⌘ no Mac) pressionado, a coluna entra como critério seguinte, para
-  ordenar por mais de uma. "Voltar à ordem por data" desfaz.
+  ordenar por mais de uma. "Voltar à ordem por data" desfaz. No celular, use o
+  botão de ordenar (setas) ao lado de **Filtros**: fora da ordem por data, a lista
+  deixa de ser agrupada por dia e mostra a data em cada linha.
 - **Filtrar**: o funil de cada coluna filtra por dias, trecho da descrição,
   categorias, contas ou valor (entradas, saídas, mínimo e máximo). No celular, os
   filtros ficam no botão **Filtros**. Os filtros ativos aparecem como etiquetas acima
