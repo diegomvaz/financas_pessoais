@@ -1,9 +1,6 @@
-import { memo, useMemo, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { memo, useMemo } from 'react'
 import { cn } from '@/lib/utils'
 import { categoryPt, money } from '../format'
-
-const TOP = 7
 
 // Junta as categorias de mesmo rótulo (ex.: Houseware e Shopping = Compras)
 const byLabel = (list) => {
@@ -21,26 +18,27 @@ const byLabel = (list) => {
 // Despesas por categoria: barra proporcional à maior, valor e % do total.
 // Clicar numa categoria chama `onSelect(rótulo)` (o painel filtra a lista de transações);
 // `selected` são as categorias filtradas, que ficam em destaque.
+// A lista mostra cerca de 6 categorias e rola para ver o resto; a metade da
+// última linha visível indica que há mais.
 const NONE = []
 export default memo(function CategoryBars({ categories: raw, selected = NONE, onSelect }) {
-  const [all, setAll] = useState(false)
   const categories = useMemo(() => byLabel(raw), [raw])
   if (!categories.length) {
     return <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma despesa neste mês.</p>
   }
   const total = categories.reduce((s, c) => s + c.total, 0)
   const max = categories[0].total
-  const shown = all ? categories : categories.slice(0, TOP)
 
   return (
-    <div className="space-y-0.5">
-      {shown.map((c) => {
+    // -mx-2/px-2: espaço para o fundo das linhas, que passa 0,5rem de cada lado
+    <div className="-mx-2 max-h-[19.5rem] space-y-0.5 overflow-y-auto overscroll-contain px-2">
+      {categories.map((c) => {
         const active = selected.includes(c.label)
         return (
           <button key={c.label} type="button" onClick={() => onSelect?.(c.label)} aria-pressed={active}
             title={`${c.count} transações · ${active ? 'clique para tirar o filtro' : 'clique para ver na lista'}`}
             className={cn('-mx-2 block w-[calc(100%+1rem)] cursor-pointer rounded-md px-2 py-1.5 text-left transition-[opacity,background-color]',
-              'hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
+              'hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 focus-visible:outline-none',
               active && 'bg-muted/60', selected.length > 0 && !active && 'opacity-50 hover:opacity-100')}>
             <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
               <span className={cn('truncate', active && 'font-medium')}>{c.label}</span>
@@ -57,11 +55,6 @@ export default memo(function CategoryBars({ categories: raw, selected = NONE, on
           </button>
         )
       })}
-      {categories.length > TOP && (
-        <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => setAll((v) => !v)}>
-          {all ? 'Mostrar menos' : `Ver todas as ${categories.length} categorias`}
-        </Button>
-      )}
     </div>
   )
 })
