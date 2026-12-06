@@ -1,45 +1,75 @@
-"""Regras de categoria suas: "descrição contém X" -> categoria Y.
+"""Regras de categoria suas, de dois tipos:
 
-A categoria da regra vence a da Pluggy (ex.: o salário que a Pluggy classifica
-como "Insurance" por vir de uma seguradora). As regras ficam no banco local, não
-no código, porque costumam conter dados pessoais (nome do empregador etc.).
+- descrição: "descrição contém X" -> categoria Y (sem diferenciar maiúsculas);
+- cartão:    "compras no cartão final 1234" -> categoria Y. Serve para cartões
+  virtuais criados por tipo de gasto (um cartão para mercado, outro para
+  transporte...). Vale para as compras, estornos e parcelas do cartão, mas nunca
+  para o pagamento da fatura.
+
+A categoria da regra vence a da Pluggy. Regras de descrição vencem as de cartão
+(servem de exceção: uma compra fora do padrão naquele cartão). Entre regras do
+mesmo tipo, vale a criada primeiro. As regras ficam no banco local, não no
+código, porque costumam conter dados pessoais (nome do empregador etc.).
 
 Elas valem para qualquer regra do painel: uma regra que dá a categoria
 "Investments" tira a transação dos totais, como as de investimento da Pluggy.
-Ao comparar, maiúsculas e minúsculas não importam. Se mais de uma regra servir,
-vale a criada primeiro.
 
 Uso (na raiz do projeto):
     python -m financas.rules list
     python -m financas.rules add "EMPRESA X" "Remuneração"      # perfil pessoal
+    python -m financas.rules add-card 1234 "Groceries"
     python -m financas.rules remove 3
     python -m financas.rules add "ALUGUEL" "Rent" --profile demo
 """
 import argparse
+import re
 import sqlite3
 
 from . import db
+from .reports import EXCLUDED_CATEGORIES
+
+KINDS = ("description", "card")
+
+_IN_PROFILE = """account_id IN (SELECT a.id FROM accounts a JOIN items i ON i.id = a.item_id
+                                WHERE i.profile = ?)"""
+_CARD_ACCOUNTS = """account_id IN (SELECT a.id FROM accounts a JOIN items i ON i.id = a.item_id
+                                  WHERE i.profile = ? AND a.type = 'CREDIT')"""
+# Pagamento de fatura nunca recebe a categoria do cartão (seria contado como estorno)
+_NOT_BILL_PAYMENT = "COALESCE(category, '') NOT IN ({})".format(", ".join("?" * len(EXCLUDED_CATEGORIES)))
+
+# Condição de cada tipo de regra (parâmetros: match, profile, ...)
+_MATCH = {
+    "description": (f"instr(upper(description), upper(?)) > 0 AND {_IN_PROFILE}", ()),
+    "card": (f"card_number = ? AND {_CARD_ACCOUNTS} AND {_NOT_BILL_PAYMENT}", EXCLUDED_CATEGORIES),
+}
 
 
 def list_rules(conn: sqlite3.Connection, profile_id: str) -> list[dict]:
-    rows = conn.execute(
-        """SELECT r.id, r.match, r.category, r.created_at,
-                  (SELECT COUNT(*) FROM transactions t
-                     JOIN accounts a ON a.id = t.account_id JOIN items i ON i.id = a.item_id
-                    WHERE i.profile = r.profile AND instr(upper(t.description), upper(r.match)) > 0) AS matches
-           FROM category_rules r WHERE r.profile = ? ORDER BY r.id""",
+    rules = [dict(r) for r in conn.execute(
+        "SELECT id, kind, match, category, created_at FROM category_rules WHERE profile = ? ORDER BY id",
         (profile_id,),
-    ).fetchall()
-    return [dict(r) for r in rows]
+    )]
+    for r in rules:  # quantas transações a regra cobre (antes de desempates)
+        cond, extra = _MATCH[r["kind"]]
+        r["matches"] = conn.execute(f"SELECT COUNT(*) FROM transactions WHERE {cond}",
+                                    (r["match"], profile_id, *extra)).fetchone()[0]
+    return rules
 
 
-def add_rule(conn: sqlite3.Connection, profile_id: str, match: str, category: str) -> int:
+def add_rule(conn: sqlite3.Connection, profile_id: str, match: str, category: str,
+             kind: str = "description") -> int:
     match, category = match.strip(), category.strip()
-    if len(match) < 3 or not category:
-        raise ValueError("o trecho precisa de ao menos 3 caracteres e a categoria não pode ser vazia")
+    if kind not in KINDS:
+        raise ValueError(f"tipo de regra inválido: {kind}")
+    if not category:
+        raise ValueError("a categoria não pode ser vazia")
+    if kind == "description" and len(match) < 3:
+        raise ValueError("o trecho precisa de ao menos 3 caracteres")
+    if kind == "card" and not re.fullmatch(r"\d{4}", match):
+        raise ValueError("o cartão é indicado pelos 4 últimos dígitos")
     cur = conn.execute(
-        "INSERT INTO category_rules (profile, match, category, created_at) VALUES (?, ?, ?, ?)",
-        (profile_id, match, category, db.now()),
+        "INSERT INTO category_rules (profile, kind, match, category, created_at) VALUES (?, ?, ?, ?, ?)",
+        (profile_id, kind, match, category, db.now()),
     )
     apply_rules(conn, profile_id)
     return cur.lastrowid
@@ -53,20 +83,18 @@ def remove_rule(conn: sqlite3.Connection, profile_id: str, rule_id: int) -> bool
 
 def apply_rules(conn: sqlite3.Connection, profile_id: str) -> None:
     """Recalcula transactions.user_category do perfil a partir das regras."""
-    in_profile = """account_id IN (SELECT a.id FROM accounts a JOIN items i ON i.id = a.item_id
-                                   WHERE i.profile = ?)"""
     rules = conn.execute(
-        "SELECT match, category FROM category_rules WHERE profile = ? ORDER BY id", (profile_id,)
+        """SELECT kind, match, category FROM category_rules WHERE profile = ?
+           ORDER BY CASE kind WHEN 'description' THEN 0 ELSE 1 END, id""",
+        (profile_id,),
     ).fetchall()
     with db.transaction(conn, immediate=True):
-        conn.execute(f"UPDATE transactions SET user_category = NULL WHERE user_category IS NOT NULL AND {in_profile}",
+        conn.execute(f"UPDATE transactions SET user_category = NULL WHERE user_category IS NOT NULL AND {_IN_PROFILE}",
                      (profile_id,))
-        for r in rules:  # em ordem de criação; quem já tem categoria não é sobrescrito
-            conn.execute(
-                f"""UPDATE transactions SET user_category = ?
-                    WHERE user_category IS NULL AND instr(upper(description), upper(?)) > 0 AND {in_profile}""",
-                (r["category"], r["match"], profile_id),
-            )
+        for r in rules:  # na ordem de prioridade; quem já tem categoria não é sobrescrito
+            cond, extra = _MATCH[r["kind"]]
+            conn.execute(f"UPDATE transactions SET user_category = ? WHERE user_category IS NULL AND {cond}",
+                         (r["category"], r["match"], profile_id, *extra))
 
 
 def main() -> None:
@@ -74,22 +102,26 @@ def main() -> None:
     parser.add_argument("--profile", default="pessoal", help="perfil (padrão: pessoal)")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list", help="lista as regras")
-    add = sub.add_parser("add", help="cria uma regra")
+    add = sub.add_parser("add", help="cria uma regra por descrição")
     add.add_argument("match", help="trecho da descrição")
     add.add_argument("category", help="categoria (ex.: Remuneração, ou uma da Pluggy como Investments)")
+    card = sub.add_parser("add-card", help="cria uma regra por cartão")
+    card.add_argument("match", help="4 últimos dígitos do cartão")
+    card.add_argument("category", help="categoria")
     rm = sub.add_parser("remove", help="apaga uma regra")
     rm.add_argument("id", type=int)
     args = parser.parse_args()
 
     conn = db.connect()
     db.migrate(conn)
-    if args.cmd == "add":
-        rule_id = add_rule(conn, args.profile, args.match, args.category)
-        print(f"regra {rule_id} criada")
+    if args.cmd in ("add", "add-card"):
+        kind = "card" if args.cmd == "add-card" else "description"
+        print(f"regra {add_rule(conn, args.profile, args.match, args.category, kind)} criada")
     elif args.cmd == "remove":
         print("regra apagada" if remove_rule(conn, args.profile, args.id) else "regra não encontrada")
     for r in list_rules(conn, args.profile):
-        print(f"{r['id']:>3}  {r['match']!r} -> {r['category']}  ({r['matches']} transações)")
+        what = f"cartão final {r['match']}" if r["kind"] == "card" else repr(r["match"])
+        print(f"{r['id']:>3}  {what} -> {r['category']}  ({r['matches']} transações)")
 
 
 if __name__ == "__main__":

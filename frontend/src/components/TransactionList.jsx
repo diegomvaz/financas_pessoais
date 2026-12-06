@@ -52,7 +52,7 @@ const COLUMNS = [
   { key: 'description', label: 'Descrição', first: 'asc', compare: (a, b) => collator.compare(a.description ?? '', b.description ?? '') },
   { key: 'category', label: 'Categoria', first: 'asc',
     compare: (a, b) => collator.compare(categoryPt(a.category) ?? '', categoryPt(b.category) ?? '') },
-  { key: 'account', label: 'Conta', first: 'asc', compare: (a, b) => collator.compare(a.account_name ?? '', b.account_name ?? '') },
+  { key: 'account', label: 'Conta', first: 'asc', compare: (a, b) => collator.compare(accountText(a), accountText(b)) },
   { key: 'value', label: 'Valor', first: 'desc', align: 'right', compare: (a, b) => a.flow - b.flow },
 ]
 const BY_KEY = Object.fromEntries(COLUMNS.map((c) => [c.key, c]))
@@ -86,8 +86,11 @@ function SortHeader({ column, sort, onSort, filter }) {
   )
 }
 
+// Conta com o final do cartão (cartões virtuais aparecem separados)
+const accountText = (t) => (t.card_number ? `${t.account_name ?? '—'} •• ${t.card_number}` : t.account_name ?? '—')
+
 // Rótulos como aparecem na tela (os filtros comparam por eles)
-const label = (t) => ({ category: categoryPt(t.category) ?? 'Sem categoria', account: t.account_name ?? '—' })
+const label = (t) => ({ category: categoryPt(t.category) ?? 'Sem categoria', account: accountText(t) })
 
 // Celular: sem cabeçalho de colunas, os filtros ficam num botão só
 function MobileFilters({ active, sections }) {
@@ -121,7 +124,7 @@ export default function TransactionList({ transactions }) {
     const q = query.trim().toLowerCase()
     if (!q) return transactions
     return transactions.filter((t) =>
-      [t.description, categoryPt(t.category), t.account_name].some((s) => s?.toLowerCase().includes(q)))
+      [t.description, categoryPt(t.category), accountText(t)].some((s) => s?.toLowerCase().includes(q)))
   }, [transactions, query])
   const filtered = useMemo(() => applyFilters(searched, filters, label), [searched, filters])
 
@@ -188,7 +191,7 @@ export default function TransactionList({ transactions }) {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{t.description}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {categoryPt(t.category)} · {t.account_name}
+                      {categoryPt(t.category)} · {accountText(t)}
                       {t.status === 'PENDING' && <> · <span className="text-foreground/70">pendente</span></>}
                       {OUTSIDE[t.kind] && <> · {OUTSIDE[t.kind].label}</>}
                     </p>
@@ -239,7 +242,7 @@ export default function TransactionList({ transactions }) {
                     </div>
                   </TableCell>
                   <TableCell className="text-muted-foreground" title={ruleHint(t)}>{categoryPt(t.category)}</TableCell>
-                  <TableCell className="max-w-40 truncate text-muted-foreground">{t.account_name}</TableCell>
+                  <TableCell className="max-w-48 truncate text-muted-foreground">{accountText(t)}</TableCell>
                   <TableCell className="text-right"><Amount t={t} /></TableCell>
                 </TableRow>
               ))}

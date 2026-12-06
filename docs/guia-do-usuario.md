@@ -65,7 +65,7 @@ consultar o banco.
 | Despesas do mês | tudo que saiu, **sem** o pagamento da fatura do cartão |
 | Resultado do mês | receitas menos despesas |
 | Receitas e despesas | os últimos 6 meses; clique num mês para abri-lo, ou use "Ver tabela" |
-| Despesas por categoria | onde o dinheiro foi gasto no mês, conforme a categoria da Pluggy |
+| Despesas por categoria | onde o dinheiro foi gasto no mês, conforme a categoria da Pluggy ou a das suas regras (por descrição ou pelo cartão usado) |
 
 **Por que o pagamento da fatura não conta como despesa?** Cada compra no cartão já
 aparece como despesa. Se o pagamento da fatura também contasse, o mesmo gasto

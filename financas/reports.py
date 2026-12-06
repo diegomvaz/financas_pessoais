@@ -136,7 +136,7 @@ def transactions(conn: sqlite3.Connection, profile: str, month: str) -> list[dic
     rows = conn.execute(
         f"""SELECT t.id, t.date, t.description, t.amount, {FLOW_SQL} AS flow, t.type,
                    {CATEGORY_SQL} AS category, t.category AS pluggy_category, t.status,
-                   a.name AS account_name, a.type AS account_type,
+                   a.name AS account_name, a.type AS account_type, t.card_number,
                    CASE WHEN {_IS_OWN_TRANSFER} THEN 'transfer'
                         WHEN {_IS_INTERNAL} THEN 'internal'
                         WHEN {_IS_INVESTMENT} THEN 'investment' END AS kind

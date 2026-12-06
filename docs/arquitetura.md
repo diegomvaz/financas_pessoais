@@ -77,9 +77,10 @@ items 1───n accounts 1───n transactions
 
 - Cada item pertence a um só perfil. Um Item ID que já está em outro perfil é recusado (409).
 - As exclusões são em cascata: remover um item apaga suas contas e transações.
-- A versão do schema fica em `PRAGMA user_version` (atual: 4). As migrações
-  2 → 3 → 4 só adicionam o que falta: as colunas `transfer_pair` e `user_category`
-  e a tabela `category_rules`. Bancos mais antigos são recriados, porque
+- A versão do schema fica em `PRAGMA user_version` (atual: 5). As migrações
+  2 → 3 → 4 → 5 só adicionam o que falta: as colunas `transfer_pair`, `user_category`
+  e `card_number` (final do cartão, preenchido a partir do `raw` na migração), a
+  tabela `category_rules` e a coluna `category_rules.kind`. Bancos mais antigos são recriados, porque
   os dados são só um cache da Pluggy e voltam no próximo sync.
 
 ## Sincronização
@@ -134,8 +135,13 @@ pendente cancelada) continua no banco local.
     mais numerosas que pagamentos.
   - A lista de transações recebe `flow`, o valor do ponto de vista do seu bolso
     (positivo entrou, negativo saiu). É ele que define o sinal exibido.
-- **Regras de categoria suas** (`financas/rules.py`): "descrição contém X → categoria Y".
-  A regra vence a categoria da Pluggy, e as demais regras do painel usam essa
+- **Regras de categoria suas** (`financas/rules.py`), de dois tipos:
+  "descrição contém X → categoria Y" e "cartão final 1234 → categoria Y". A de
+  cartão serve para cartões virtuais criados por tipo de gasto: o final vem em
+  `creditCardMetadata.cardNumber` e fica em `transactions.card_number`. Ela vale
+  só para contas de crédito e nunca muda o pagamento da fatura. Regras de
+  descrição vencem as de cartão (servem de exceção); entre regras do mesmo tipo,
+  vale a mais antiga. A regra vence a categoria da Pluggy, e as demais regras do painel usam essa
   categoria efetiva. Por exemplo, uma regra para `Investments` tira a transação
   dos totais. As regras ficam no banco local (tabela `category_rules`), e não no
   código, porque costumam ter dados pessoais. Elas são reaplicadas a cada sync e
@@ -145,6 +151,7 @@ pendente cancelada) continua no banco local.
   ```
   python -m financas.rules list
   python -m financas.rules add "TRECHO DA DESCRIÇÃO" "Categoria"
+  python -m financas.rules add-card 1234 "Categoria"
   python -m financas.rules remove <id>
   ```
 - **Transferências entre suas contas conectadas não contam** (`financas/transfers.py`).

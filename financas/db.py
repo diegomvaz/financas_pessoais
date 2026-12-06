@@ -12,7 +12,7 @@ DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "financas.db
 def db_path() -> Path:
     return Path(os.getenv("DB_PATH") or DEFAULT_DB_PATH)
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS items (
@@ -50,12 +50,14 @@ SCHEMA = [
         raw             TEXT NOT NULL,              -- JSON completo da Pluggy
         synced_at       TEXT NOT NULL,
         transfer_pair   TEXT,                       -- outra ponta de uma transferência entre suas contas (transfers.py)
-        user_category   TEXT                        -- categoria dada por uma regra sua (rules.py); vence a da Pluggy
+        user_category   TEXT,                       -- categoria dada por uma regra sua (rules.py); vence a da Pluggy
+        card_number     TEXT                        -- final do cartão usado (cartões virtuais têm finais próprios)
     )""",
     """CREATE TABLE IF NOT EXISTS category_rules (
         id              INTEGER PRIMARY KEY,
         profile         TEXT NOT NULL,
-        match           TEXT NOT NULL,              -- trecho da descrição (sem diferenciar maiúsculas)
+        kind            TEXT NOT NULL DEFAULT 'description',  -- 'description' ou 'card'
+        match           TEXT NOT NULL,              -- trecho da descrição (sem diferenciar maiúsculas) ou final do cartão
         category        TEXT NOT NULL,
         created_at      TEXT NOT NULL
     )""",
@@ -91,21 +93,29 @@ def transaction(conn: sqlite3.Connection, immediate: bool = False):
     conn.execute("COMMIT")
 
 
+def _add_column(conn: sqlite3.Connection, table: str, column: str, decl: str) -> bool:
+    if column in {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}:
+        return False
+    conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+    return True
+
+
 def migrate(conn: sqlite3.Connection) -> None:
     """Cria/atualiza o schema. Seguro com vários processos subindo juntos."""
     with transaction(conn, immediate=True):
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version >= SCHEMA_VERSION:
             return
-        if version in (2, 3):
-            # Migrações sem perda de dados, em sequência
-            if version == 2:
-                # 2 -> 3: pares de transferência entre suas contas (preenchidos no próximo sync)
-                conn.execute("ALTER TABLE transactions ADD COLUMN transfer_pair TEXT")
-            # 3 -> 4: regras de categoria suas (rules.py)
-            conn.execute("ALTER TABLE transactions ADD COLUMN user_category TEXT")
+        if version >= 2:
+            # Migrações sem perda de dados: só adiciona o que falta
+            _add_column(conn, "transactions", "transfer_pair", "TEXT")   # 3: transfers.py
+            _add_column(conn, "transactions", "user_category", "TEXT")   # 4: rules.py
+            added_card = _add_column(conn, "transactions", "card_number", "TEXT")  # 5
             for stmt in SCHEMA:  # cria o que faltar (CREATE ... IF NOT EXISTS)
                 conn.execute(stmt)
+            _add_column(conn, "category_rules", "kind", "TEXT NOT NULL DEFAULT 'description'")  # 5
+            if added_card:
+                conn.execute("UPDATE transactions SET card_number = json_extract(raw, '$.creditCardMetadata.cardNumber')")
         else:
             # Versões antigas (0: usuário único; 1: multiusuário com tabela users).
             # Os dados são só um cache da Pluggy: recria e o sync baixa tudo de novo.
@@ -148,17 +158,18 @@ def upsert_transactions(conn: sqlite3.Connection, txs: list[dict]) -> int:
     ts = now()
     conn.executemany(
         """INSERT INTO transactions (id, account_id, date, description, amount, currency_code,
-                                     category, category_id, type, status, raw, synced_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                     category, category_id, type, status, raw, synced_at, card_number)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              date=excluded.date, description=excluded.description, amount=excluded.amount,
              currency_code=excluded.currency_code, category=excluded.category,
              category_id=excluded.category_id, type=excluded.type, status=excluded.status,
-             raw=excluded.raw, synced_at=excluded.synced_at""",
+             raw=excluded.raw, synced_at=excluded.synced_at, card_number=excluded.card_number""",
         [
             (t["id"], t["accountId"], t["date"], t.get("description"), t["amount"],
              t.get("currencyCode"), t.get("category"), t.get("categoryId"), t.get("type"),
-             t.get("status"), json.dumps(t, ensure_ascii=False), ts)
+             t.get("status"), json.dumps(t, ensure_ascii=False), ts,
+             (t.get("creditCardMetadata") or {}).get("cardNumber"))
             for t in txs
         ],
     )
