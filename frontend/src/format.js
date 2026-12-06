@@ -134,6 +134,4 @@ const CATEGORY_PT = {
   'Taxes on investments': 'Impostos sobre investimentos',
   'Proceeds interests and dividends': 'Rendimentos e dividendos',
 }
-// Todas as categorias conhecidas (valor em inglês, como a Pluggy usa)
-export const KNOWN_CATEGORIES = Object.keys(CATEGORY_PT)
 export const categoryPt = (c) => (c ? CATEGORY_PT[c] ?? c : 'Sem categoria')

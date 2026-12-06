@@ -4,13 +4,17 @@ import { Check, Pencil, Plus, RotateCcw } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { api } from '../api'
-import { KNOWN_CATEGORIES, categoryPt } from '../format'
+import { categoryPt } from '../format'
 
-// Opções: categorias conhecidas + as já usadas no perfil, uma por rótulo em português.
-// Se dois valores têm o mesmo rótulo (ex.: Leisure e Entertainment = Lazer), fica o já usado.
+// Extraordinário fica sempre na lista, mesmo sem uso: é como um valor sai da visão mensal
+const ALWAYS = ['Extraordinary']
+
+// Opções: as categorias com transação no perfil (GET /api/categories) e as de ALWAYS, uma
+// por rótulo em português (ex.: Automotive e Gas stations = Carro). Outra categoria pode
+// ser criada digitando o nome.
 function buildOptions(used) {
   const byLabel = new Map()
-  for (const value of [...used, ...KNOWN_CATEGORIES]) {
+  for (const value of [...used, ...ALWAYS]) {
     const label = categoryPt(value)
     if (!byLabel.has(label)) byLabel.set(label, value)
   }

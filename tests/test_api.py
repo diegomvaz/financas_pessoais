@@ -289,6 +289,19 @@ def test_wealth_checks_profile(client):
     assert w["extraordinary"] == [] and w["series"][-1]["free"] == 5000.0 - 480.0 - 1500.0
 
 
+def test_categories_only_with_transactions(client):
+    tx_id = f"acc-{PERSONAL_ITEM}-2"
+    path = f"/api/transactions/{tx_id}/category"
+    cats = lambda: get(client, "/api/categories", "pessoal").json["categories"]  # noqa: E731
+    assert "Groceries" in cats() and "Viagem" not in cats()
+    put(client, path, "pessoal", {"category": "Viagem"})
+    try:
+        assert "Viagem" in cats()
+    finally:
+        put(client, path, "pessoal", {"category": None})
+    assert "Viagem" not in cats()  # sem transação, sai da lista
+
+
 def test_change_category_checks_profile_and_demo(client):
     other = f"acc-{DEMO_ITEM}-2"
     assert put(client, f"/api/transactions/{other}/category", "pessoal", {"category": "X"}).status_code == 404

@@ -204,12 +204,11 @@ def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12)
 
 
 def categories(conn: sqlite3.Connection, profile: str) -> list[str]:
-    """Categorias já usadas no perfil (da Pluggy e das suas regras), para escolher uma."""
+    """Categorias com ao menos uma transação no perfil (a efetiva: a sua regra ou a da
+    Pluggy), para escolher uma. As que não têm transação ficam de fora."""
     rows = conn.execute(
-        f"""SELECT DISTINCT c FROM (SELECT t.category AS c {_USER_TX}
-                                    UNION SELECT r.category FROM category_rules r WHERE r.profile = ?)
-            WHERE c IS NOT NULL ORDER BY c""",
-        (profile, profile),
+        f"""SELECT DISTINCT {CATEGORY_SQL} AS c {_USER_TX} AND {CATEGORY_SQL} IS NOT NULL ORDER BY c""",
+        (profile,),
     ).fetchall()
     return [r[0] for r in rows]
 

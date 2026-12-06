@@ -140,7 +140,7 @@ pendente cancelada) continua no banco local.
   `match` = id da transação; vence todas as outras), "descrição contém X →
   categoria Y" e "cartão final 1234 → categoria Y". O painel troca a categoria
   com `PUT /api/transactions/<id>/category` (`{"category": null}` volta à
-  automática) e lista as opções com `GET /api/categories`; a transação vem com
+  automática) e lista as opções com `GET /api/categories` (só as categorias com ao menos uma transação, mais Extraordinário; outra pode ser criada digitando o nome); a transação vem com
   `category_source` (`manual`, `rule` ou `pluggy`). A de
   cartão serve para cartões virtuais criados por tipo de gasto: o final vem em
   `creditCardMetadata.cardNumber` e fica em `transactions.card_number`. Ela vale
