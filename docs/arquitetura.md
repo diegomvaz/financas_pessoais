@@ -195,6 +195,10 @@ pendente cancelada) continua no banco local.
   dia do mês pode cair no mês seguinte.
 - As categorias chegam da Pluggy em inglês e são traduzidas no frontend
   (`frontend/src/format.js`). As que não estão no mapa aparecem como vieram.
+  Várias categorias da Pluggy podem ter o mesmo nome em português (por exemplo,
+  `Houseware`, `Bicycle` e `Shopping` são "Compras"): na tela elas são uma só, e o
+  card de despesas por categoria soma os valores pelo nome. O banco continua
+  guardando a categoria original.
 
 ## Frontend
 
