@@ -76,6 +76,13 @@ o dinheiro só muda de lugar. Essas transações ficam fora dos totais, aparecem
 selo "investimento" e o cartão **Resultado** mostra quanto você investiu (ou resgatou)
 no mês. Rendimentos e dividendos contam como receita.
 
+**Trocando a categoria de uma transação.** Na lista de transações, clique na
+categoria e escolha outra, ou digite um nome novo e clique em **Criar**. A troca vale
+só para aquela transação, vence as regras e a categoria da Pluggy, e é marcada com um
+ponto ao lado do nome. Os totais mudam junto: escolher "Investimentos", por exemplo,
+tira a transação das despesas. Para desfazer, clique de novo e escolha **Voltar à
+automática**. Na demonstração, a categoria não pode ser trocada.
+
 ## Demonstração
 
 O perfil **Demonstração** mostra dados fictícios do banco de testes da Pluggy. É o

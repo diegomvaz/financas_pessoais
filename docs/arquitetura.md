@@ -135,8 +135,13 @@ pendente cancelada) continua no banco local.
     mais numerosas que pagamentos.
   - A lista de transações recebe `flow`, o valor do ponto de vista do seu bolso
     (positivo entrou, negativo saiu). É ele que define o sinal exibido.
-- **Regras de categoria suas** (`financas/rules.py`), de dois tipos:
-  "descrição contém X → categoria Y" e "cartão final 1234 → categoria Y". A de
+- **Regras de categoria suas** (`financas/rules.py`), de três tipos: a categoria
+  escolhida para uma transação na lista do painel (`kind = 'transaction'`,
+  `match` = id da transação; vence todas as outras), "descrição contém X →
+  categoria Y" e "cartão final 1234 → categoria Y". O painel troca a categoria
+  com `PUT /api/transactions/<id>/category` (`{"category": null}` volta à
+  automática) e lista as opções com `GET /api/categories`; a transação vem com
+  `category_source` (`manual`, `rule` ou `pluggy`). A de
   cartão serve para cartões virtuais criados por tipo de gasto: o final vem em
   `creditCardMetadata.cardNumber` e fica em `transactions.card_number`. Ela vale
   só para contas de crédito e nunca muda o pagamento da fatura. Regras de

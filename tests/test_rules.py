@@ -107,3 +107,17 @@ def test_migration_from_v4_backfills_card_number(tmp_path):
     db.migrate(c)
     assert c.execute("SELECT card_number FROM transactions").fetchone()[0] == "4321"
     assert "kind" in {r[1] for r in c.execute("PRAGMA table_info(category_rules)")}
+
+
+def test_transaction_choice_beats_every_rule(card_conn):
+    rules.add_rule(card_conn, "pessoal", "1111", "Groceries", kind="card")
+    rules.add_rule(card_conn, "pessoal", "UBER", "Travel")
+    rules.set_transaction_category(card_conn, "pessoal", "c1", "Eating out")
+    assert categories(card_conn)["c1"] == "Eating out"
+    rules.set_transaction_category(card_conn, "pessoal", "c1", "Leisure")  # troca, não acumula
+    assert categories(card_conn)["c1"] == "Leisure"
+    assert sum(r["kind"] == "transaction" for r in rules.list_rules(card_conn, "pessoal")) == 1
+    rules.set_transaction_category(card_conn, "pessoal", "c1", None)
+    assert categories(card_conn)["c1"] == "Travel"
+    with pytest.raises(LookupError):
+        rules.set_transaction_category(card_conn, "demo", "c1", "X")  # de outro perfil

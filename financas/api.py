@@ -245,5 +245,27 @@ def list_transactions():
     return {"month": month, "transactions": reports.transactions(conn, pid, month)}
 
 
+@app.get("/api/categories")
+@with_profile
+def list_categories():
+    return {"categories": reports.categories(get_db(), g.profile.id)}
+
+
+@app.put("/api/transactions/<tx_id>/category")
+@with_profile
+@writable
+def set_transaction_category(tx_id):
+    category = body().get("category")
+    if category is not None and not isinstance(category, str):
+        raise ApiError("categoria inválida")
+    try:
+        rules.set_transaction_category(get_db(), g.profile.id, tx_id, category)
+    except LookupError as e:
+        raise ApiError(str(e), 404) from e
+    except ValueError as e:
+        raise ApiError(str(e)) from e
+    return {"ok": True}
+
+
 if __name__ == "__main__":
     app.run(port=5000, debug=True)

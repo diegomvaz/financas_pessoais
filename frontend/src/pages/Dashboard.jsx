@@ -21,16 +21,18 @@ export default function Dashboard({ profile, goToSettings }) {
   const [month, setMonth] = useState(null)
   const [data, setData] = useState(null)
   const [txs, setTxs] = useState([])
+  const [categories, setCategories] = useState([])
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [notice, setNotice] = useState(null)
 
   useEffect(() => {
     const q = month ? `?month=${month}` : ''
-    Promise.all([api.get(`/api/dashboard${q}`), api.get(`/api/transactions${q}`)])
-      .then(([d, t]) => {
+    Promise.all([api.get(`/api/dashboard${q}`), api.get(`/api/transactions${q}`), api.get('/api/categories')])
+      .then(([d, t, c]) => {
         setData(d)
         setTxs(t.transactions)
+        setCategories(c.categories)
         if (!month) setMonth(d.month)
       })
       .catch((e) => setError(e.message))
@@ -117,7 +119,8 @@ export default function Dashboard({ profile, goToSettings }) {
           <CardDescription>{monthTitle(data.month)}</CardDescription>
           <CardAction><Badge variant="secondary" className="tabular">{txs.length}</Badge></CardAction>
         </CardHeader>
-        <CardContent><TransactionList transactions={txs} /></CardContent>
+        <CardContent><TransactionList transactions={txs} categories={categories} editable={!profile.readOnly}
+          onChanged={() => setReload((n) => n + 1)} /></CardContent>
       </Card>
 
       {/* Contas */}

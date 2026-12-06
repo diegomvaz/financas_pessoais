@@ -237,3 +237,32 @@ def test_bank_update_too_soon(client, monkeypatch):
 
 def test_invalid_month(client):
     assert get(client, "/api/dashboard?month=2026-13", "pessoal").status_code == 400
+
+
+# --- categoria escolhida por transação ----------------------------------------------
+
+def put(client, path, profile, payload):
+    return client.put(path, json=payload, headers={"X-Profile": profile})
+
+
+def test_change_transaction_category_and_restore(client):
+    tx_id = f"acc-{PERSONAL_ITEM}-2"  # mercado de 300 na conta
+    path = f"/api/transactions/{tx_id}/category"
+    assert put(client, path, "pessoal", {"category": "Investments"}).status_code == 200
+    by_id = {t["id"]: t for t in get(client, "/api/transactions?month=2026-11", "pessoal").json["transactions"]}
+    assert by_id[tx_id]["category"] == "Investments" and by_id[tx_id]["pluggy_category"] == "Groceries"
+    assert by_id[tx_id]["category_source"] == "manual" and by_id[tx_id]["kind"] == "investment"
+    s = get(client, "/api/dashboard?month=2026-11", "pessoal").json["summary"]
+    assert s["expenses"] == 180.0 and s["invested"] == 1800.0
+    assert "Investments" in get(client, "/api/categories", "pessoal").json["categories"]
+
+    assert put(client, path, "pessoal", {"category": None}).status_code == 200  # volta à automática
+    by_id = {t["id"]: t for t in get(client, "/api/transactions?month=2026-11", "pessoal").json["transactions"]}
+    assert by_id[tx_id]["category"] == "Groceries" and by_id[tx_id]["category_source"] == "pluggy"
+
+
+def test_change_category_checks_profile_and_demo(client):
+    other = f"acc-{DEMO_ITEM}-2"
+    assert put(client, f"/api/transactions/{other}/category", "pessoal", {"category": "X"}).status_code == 404
+    assert put(client, f"/api/transactions/{other}/category", "demo", {"category": "X"}).status_code == 403
+    assert put(client, f"/api/transactions/acc-{PERSONAL_ITEM}-2/category", "pessoal", {"category": 5}).status_code == 400

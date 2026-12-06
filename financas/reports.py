@@ -132,11 +132,25 @@ def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: i
     ]
 
 
+def categories(conn: sqlite3.Connection, profile: str) -> list[str]:
+    """Categorias já usadas no perfil (da Pluggy e das suas regras), para escolher uma."""
+    rows = conn.execute(
+        f"""SELECT DISTINCT c FROM (SELECT t.category AS c {_USER_TX}
+                                    UNION SELECT r.category FROM category_rules r WHERE r.profile = ?)
+            WHERE c IS NOT NULL ORDER BY c""",
+        (profile, profile),
+    ).fetchall()
+    return [r[0] for r in rows]
+
+
 def transactions(conn: sqlite3.Connection, profile: str, month: str) -> list[dict]:
     rows = conn.execute(
         f"""SELECT t.id, t.date, t.description, t.amount, {FLOW_SQL} AS flow, t.type,
                    {CATEGORY_SQL} AS category, t.category AS pluggy_category, t.status,
                    a.name AS account_name, a.type AS account_type, t.card_number,
+                   CASE WHEN EXISTS (SELECT 1 FROM category_rules r WHERE r.kind = 'transaction'
+                                     AND r.match = t.id AND r.profile = i.profile) THEN 'manual'
+                        WHEN t.user_category IS NOT NULL THEN 'rule' ELSE 'pluggy' END AS category_source,
                    CASE WHEN {_IS_OWN_TRANSFER} THEN 'transfer'
                         WHEN {_IS_INTERNAL} THEN 'internal'
                         WHEN {_IS_INVESTMENT} THEN 'investment' END AS kind

@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
+import CategoryPicker from './CategoryPicker'
 
 // Transações fora dos totais de receita e despesa (campo `kind` da API)
 const OUTSIDE = {
@@ -22,10 +23,13 @@ const OUTSIDE = {
   investment: { label: 'investimento', hint: 'Aplicação ou resgate: o dinheiro muda de lugar, então não é receita nem despesa' },
 }
 
-// Categoria dada por uma regra sua (financas/rules.py) em vez da Pluggy
-const ruleHint = (t) => (t.category !== t.pluggy_category
-  ? `Categoria por regra sua (Pluggy: ${categoryPt(t.pluggy_category) ?? 'sem categoria'})`
-  : undefined)
+// De onde veio a categoria: escolhida por você, regra sua (financas/rules.py) ou Pluggy
+const ruleHint = (t) => {
+  const pluggy = `Pluggy: ${categoryPt(t.pluggy_category)}`
+  if (t.category_source === 'manual') return `Categoria escolhida por você (${pluggy})`
+  if (t.category_source === 'rule') return `Categoria por regra sua (${pluggy})`
+  return undefined
+}
 
 function Amount({ t, className }) {
   // `flow`: positivo entrou, negativo saiu (do ponto de vista do seu bolso)
@@ -132,7 +136,7 @@ function useHideTransfers() {
 }
 
 // Transações do mês: tabela em telas largas, lista agrupada por dia no celular.
-export default function TransactionList({ transactions }) {
+export default function TransactionList({ transactions, categories = [], onChanged, editable = false }) {
   const [hideTransfers, setHideTransfers] = useHideTransfers()
   const movementCount = useMemo(() => transactions.filter(isMovement).length, [transactions])
   const visible = useMemo(
@@ -224,7 +228,7 @@ export default function TransactionList({ transactions }) {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{t.description}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {categoryPt(t.category)} · {accountText(t)}
+                      <CategoryPicker t={t} categories={categories} onChanged={onChanged} editable={editable} hint={ruleHint(t)} /> · {accountText(t)}
                       {t.status === 'PENDING' && <> · <span className="text-foreground/70">pendente</span></>}
                       {OUTSIDE[t.kind] && <> · {OUTSIDE[t.kind].label}</>}
                     </p>
@@ -274,7 +278,9 @@ export default function TransactionList({ transactions }) {
                       <Tags t={t} />
                     </div>
                   </TableCell>
-                  <TableCell className="text-muted-foreground" title={ruleHint(t)}>{categoryPt(t.category)}</TableCell>
+                  <TableCell className="max-w-56 text-muted-foreground">
+                    <CategoryPicker t={t} categories={categories} onChanged={onChanged} editable={editable} hint={ruleHint(t)} />
+                  </TableCell>
                   <TableCell className="max-w-48 truncate text-muted-foreground">{accountText(t)}</TableCell>
                   <TableCell className="text-right"><Amount t={t} /></TableCell>
                 </TableRow>
