@@ -173,6 +173,26 @@ def sync_now():
     return {"results": sync.sync_profile(get_db(), g.profile)}
 
 
+# Atualizar com o banco, em 3 passos (o front conduz, para nenhuma requisição
+# ficar presa minutos esperando o banco):
+#   1. POST /api/bank-update          pede à Pluggy para consultar o banco agora
+#   2. GET  /api/bank-update          repete até nenhuma conexão estar UPDATING
+#   3. POST /api/sync                 baixa as transações novas para cá
+
+@app.post("/api/bank-update")
+@with_profile
+@writable
+def request_bank_update():
+    return {"results": sync.request_bank_update(get_db(), g.profile)}
+
+
+@app.get("/api/bank-update")
+@with_profile
+@writable
+def bank_update_status():
+    return {"results": sync.bank_update_status(get_db(), g.profile)}
+
+
 @app.post("/api/connect-token")
 @with_profile
 @writable
@@ -207,6 +227,7 @@ def dashboard():
         "summary": reports.month_summary(conn, pid, month),
         "series": reports.monthly_series(conn, pid, month),
         "excludedCategories": list(reports.EXCLUDED_CATEGORIES),
+        "syncedAt": conn.execute("SELECT MAX(synced_at) FROM items WHERE profile = ?", (pid,)).fetchone()[0],
     }
 
 

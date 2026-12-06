@@ -28,13 +28,33 @@ Na tela **Conexões** (perfil Minha conta):
   e clique em **Adicionar**. Contas e transações são baixadas na hora.
 - **Pelo widget**: **Conectar um banco pelo widget da Pluggy** cria uma conexão nova
   na sua aplicação Pluggy e a adiciona aqui.
-- **Sincronizar agora**: atualiza tudo sem esperar o sync automático.
+- **Sincronizar agora**: baixa o que a Pluggy já tem, sem esperar o sync automático.
+  Para a Pluggy consultar o banco também, use **Atualizar dados** no painel.
 - **remover**: apaga do app as contas e transações da conexão; nada é apagado na
   Pluggy. Se o ID estiver em `PLUGGY_ITEM_IDS`, ele volta na próxima sincronização.
   Para tirar de vez, apague-o do `.env` também.
 
 Os IDs adicionados pela tela ficam salvos no banco local. Copie-os para
 `PLUGGY_ITEM_IDS` se quiser que eles voltem num banco novo.
+
+## Buscando transações novas
+
+A Pluggy consulta seus bancos sozinha uma vez por dia. Para não esperar, clique em
+**Atualizar dados** no topo do painel. O app:
+
+1. pede à Pluggy para consultar seus bancos agora;
+2. espera a consulta terminar (de alguns segundos a poucos minutos);
+3. baixa as transações e avisa quantas são novas.
+
+Abaixo do título, "Dados atualizados em" mostra quando foi a última atualização.
+
+A Pluggy permite **uma consulta manual por banco a cada hora**. Se você clicar antes
+disso, o app avisa o horário em que poderá consultar de novo e baixa o que a Pluggy
+já tem. Se o banco recusar o acesso ou pedir uma confirmação, reconecte-o em
+**Conexões**.
+
+O **Sincronizar agora**, na tela Conexões, só baixa o que a Pluggy já tem, sem
+consultar o banco.
 
 ## Entendendo o painel
 

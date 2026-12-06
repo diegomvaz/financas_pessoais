@@ -47,7 +47,8 @@ Não há usuários nem login. O app tem dois perfis fixos, definidos em `financa
   `GET /api/config` lista os perfis ativos.
 - O frontend envia o perfil escolhido no cabeçalho `X-Profile`. Um perfil
   inexistente ou não configurado responde 404.
-- Escritas (adicionar ou remover conexão, sincronizar, abrir o widget) respondem 403 na demo.
+- Escritas (adicionar ou remover conexão, sincronizar, atualizar com o banco,
+  abrir o widget) respondem 403 na demo.
 - **Por que a conta pessoal não aparece em produção:** o `docker-compose.yml` só
   repassa `DEMO_*` aos containers. Mesmo que `PLUGGY_*` seja cadastrada no Coolify
   por engano, ela não chega ao app, e o perfil pessoal não existe lá.
@@ -93,6 +94,25 @@ antigo responde 410 para aplicações criadas a partir de junho de 2026.
   lock de escrita enquanto espera a rede.
 - As conexões feitas no Meu Pluggy são atualizadas pela própria Pluggy a cada 24h;
   o sync do app só lê o que já está lá.
+
+### Atualizar com o banco (botão "Atualizar dados")
+
+Para buscar transações que a Pluggy ainda não trouxe do banco, o frontend conduz três passos:
+
+1. `POST /api/bank-update`: pede à Pluggy para consultar o banco agora (`PATCH /items/{id}`).
+   A resposta volta na hora, com status `UPDATING`.
+2. `GET /api/bank-update`: o frontend repete a cada 4 s até nenhuma conexão estar
+   `UPDATING`, esperando no máximo 4 minutos. No sandbox, a consulta levou cerca de 12 s.
+3. `POST /api/sync`: baixa o resultado. Cada item da resposta traz `new`, o número
+   de transações novas.
+
+A espera fica no navegador para que nenhuma requisição prenda um worker do gunicorn por minutos.
+
+**Limite da Pluggy:** cada conexão só aceita uma atualização manual por hora. Antes
+disso, o `PATCH` responde 409 `CLIENT_IS_UPDATING_BEFORE_ALLOWED_FREQUENCY`. O app
+mostra esse caso como `TOO_SOON`, com o horário em que a próxima consulta fica
+liberada, e baixa mesmo assim o que a Pluggy já tem. Os status finais
+`LOGIN_ERROR` e `WAITING_USER_INPUT` significam que é preciso reconectar o banco.
 
 **Limitação conhecida:** uma transação que some na Pluggy (por exemplo, uma
 pendente cancelada) continua no banco local.

@@ -50,6 +50,11 @@ class FakePluggy:
             raise http_error(404)
         return {"id": item_id, "status": "UPDATED", "connector": {"name": self.known_items[item_id]}}
 
+    def update_item(self, item_id):
+        if item_id not in self.known_items:
+            raise http_error(404)
+        return {"id": item_id, "status": "UPDATING", "connector": {"name": self.known_items[item_id]}}
+
     def get_accounts(self, item_id):
         return [{"id": f"acc-{item_id}", "itemId": item_id, "type": "BANK", "name": "Conta", "balance": 1000.0}]
 
@@ -124,6 +129,8 @@ def test_demo_is_read_only(client):
     assert delete(client, f"/api/items/{DEMO_ITEM}", "demo").status_code == 403
     assert post(client, "/api/sync", "demo").status_code == 403
     assert post(client, "/api/connect-token", "demo").status_code == 403
+    assert post(client, "/api/bank-update", "demo").status_code == 403
+    assert get(client, "/api/bank-update", "demo").status_code == 403
 
 
 def test_demo_shows_its_data(client):
@@ -171,6 +178,26 @@ def test_connect_token_and_sync(client):
     assert post(client, "/api/connect-token", "pessoal").json == {"accessToken": "connect-token"}
     results = post(client, "/api/sync", "pessoal").json["results"]
     assert results[0]["item"] == PERSONAL_ITEM
+    assert results[0]["new"] == 0  # já estavam todas salvas
+
+
+def test_bank_update_flow(client):
+    started = post(client, "/api/bank-update", "pessoal").json["results"]
+    assert [(r["item"], r["status"]) for r in started] == [(PERSONAL_ITEM, "UPDATING")]
+    status = get(client, "/api/bank-update", "pessoal").json["results"]
+    assert [(r["item"], r["status"]) for r in status] == [(PERSONAL_ITEM, "UPDATED")]
+    assert get(client, "/api/dashboard", "pessoal").json["syncedAt"]
+
+
+def test_bank_update_too_soon(client, monkeypatch):
+    def too_soon(self, item_id):
+        err = http_error(409)
+        err.response._content = (b'{"code":409,"codeDescription":"CLIENT_IS_UPDATING_BEFORE_ALLOWED_FREQUENCY",'
+                                 b'"data":{"minUpdateFrequencyAllowedInHours":1,"lastUpdatedAt":"2026-12-06T01:39:27.675Z"}}')
+        raise err
+    monkeypatch.setattr(FakePluggy, "update_item", too_soon)
+    [r] = post(client, "/api/bank-update", "pessoal").json["results"]
+    assert r == {"item": PERSONAL_ITEM, "status": "TOO_SOON", "lastUpdatedAt": "2026-12-06T01:39:27.675Z", "minHours": 1}
 
 
 def test_invalid_month(client):

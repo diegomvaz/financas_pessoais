@@ -66,14 +66,61 @@ def sync_item(conn: sqlite3.Connection, pluggy: PluggyClient, profile: Profile, 
             date_from = (date.fromisoformat(last[:10]) - timedelta(days=RESYNC_DAYS)).isoformat()
         fetched.append((acc, pluggy.get_transactions(acc["id"], date_from=date_from), date_from))
 
+    count_sql = "SELECT COUNT(*) FROM transactions t JOIN accounts a ON a.id = t.account_id WHERE a.item_id = ?"
     with db.transaction(conn, immediate=True):
+        before = conn.execute(count_sql, (item_id,)).fetchone()[0]
         db.upsert_item(conn, profile.id, item)
         for acc, txs, date_from in fetched:
             db.upsert_account(conn, acc)
             db.upsert_transactions(conn, txs)
             summary["accounts"].append({"name": acc.get("name"), "transactions": len(txs),
                                         "since": date_from})
+        summary["new"] = conn.execute(count_sql, (item_id,)).fetchone()[0] - before
     return summary
+
+
+def profile_item_ids(conn: sqlite3.Connection, profile: Profile) -> list[str]:
+    return [r["id"] for r in conn.execute("SELECT id FROM items WHERE profile = ?", (profile.id,))]
+
+
+def item_status(item: dict) -> dict:
+    return {"item": item.get("id"), "connector": (item.get("connector") or {}).get("name"),
+            "status": item.get("status"), "executionStatus": item.get("executionStatus")}
+
+
+def request_bank_update(conn: sqlite3.Connection, profile: Profile) -> list[dict]:
+    """Pede à Pluggy que consulte o banco agora, para cada conexão do perfil.
+
+    Não espera terminar: acompanhe com bank_update_status e, quando nenhuma
+    estiver UPDATING, rode sync_profile para baixar as transações novas.
+    """
+    pluggy = client_for(profile)
+    results = []
+    for item_id in profile_item_ids(conn, profile):
+        try:
+            results.append(item_status(pluggy.update_item(item_id)))
+        except requests.HTTPError as e:
+            results.append(_update_error(item_id, e.response))
+    return results
+
+
+def _update_error(item_id: str, resp: requests.Response) -> dict:
+    # A Pluggy só aceita uma atualização manual por conexão a cada N horas
+    try:
+        body = resp.json()
+    except ValueError:
+        body = {}
+    if body.get("codeDescription") == "CLIENT_IS_UPDATING_BEFORE_ALLOWED_FREQUENCY":
+        data = body.get("data") or {}
+        return {"item": item_id, "status": "TOO_SOON", "lastUpdatedAt": data.get("lastUpdatedAt"),
+                "minHours": data.get("minUpdateFrequencyAllowedInHours", 1)}
+    return {"item": item_id, "error": f"{resp.status_code}: {resp.text[:300]}"}
+
+
+def bank_update_status(conn: sqlite3.Connection, profile: Profile) -> list[dict]:
+    """Situação atual de cada conexão na Pluggy (só leitura, não grava nada)."""
+    pluggy = client_for(profile)
+    return [item_status(pluggy.get_item(i)) for i in profile_item_ids(conn, profile)]
 
 
 def record_error(conn: sqlite3.Connection, item_id: str, message: str) -> None:
@@ -81,7 +128,7 @@ def record_error(conn: sqlite3.Connection, item_id: str, message: str) -> None:
 
 
 def sync_profile(conn: sqlite3.Connection, profile: Profile, full: bool = False) -> list[dict]:
-    items = [r["id"] for r in conn.execute("SELECT id FROM items WHERE profile = ?", (profile.id,))]
+    items = profile_item_ids(conn, profile)
     if not items:
         return []
     pluggy = client_for(profile)

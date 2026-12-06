@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { api } from '../api'
 import CategoryBars from '../components/CategoryBars'
 import MonthlyChart from '../components/MonthlyChart'
-import { categoryPt, dateShort, money, monthLong, monthShort } from '../format'
+import RefreshButton from '../components/RefreshButton'
+import { categoryPt, dateShort, dateTime, money, monthLong, monthShort } from '../format'
 
 const ACCOUNT_TYPE = { BANK: 'Conta', CREDIT: 'Cartão de crédito', INVESTMENT: 'Investimento', LOAN: 'Empréstimo' }
 
@@ -12,6 +13,7 @@ export default function Dashboard({ profile, goToSettings }) {
   const [txs, setTxs] = useState([])
   const [showTable, setShowTable] = useState(false)
   const [error, setError] = useState('')
+  const [reload, setReload] = useState(0)
 
   useEffect(() => {
     const q = month ? `?month=${month}` : ''
@@ -22,7 +24,7 @@ export default function Dashboard({ profile, goToSettings }) {
         if (!month) setMonth(d.month)
       })
       .catch((e) => setError(e.message))
-  }, [month])
+  }, [month, reload])
 
   if (error) return <p className="error">{error}</p>
   if (!data) return <p className="muted">Carregando…</p>
@@ -47,16 +49,22 @@ export default function Dashboard({ profile, goToSettings }) {
 
   return (
     <>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h1>Resumo de {monthLong(data.month)}</h1>
-        <label className="row" style={{ display: 'flex', width: 'auto' }}>
-          Mês
-          <select value={data.month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }}>
-            {(data.months.includes(data.month) ? data.months : [data.month, ...data.months]).map((m) => (
-              <option key={m} value={m}>{monthShort(m)}</option>
-            ))}
-          </select>
-        </label>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div>
+          <h1>Resumo de {monthLong(data.month)}</h1>
+          <div className="muted small">Dados atualizados em {dateTime(data.syncedAt)}</div>
+        </div>
+        <div className="row" style={{ alignItems: 'flex-start' }}>
+          {!profile.readOnly && <RefreshButton onDone={() => setReload((n) => n + 1)} />}
+          <label className="row" style={{ display: 'flex', width: 'auto' }}>
+            Mês
+            <select value={data.month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }}>
+              {(data.months.includes(data.month) ? data.months : [data.month, ...data.months]).map((m) => (
+                <option key={m} value={m}>{monthShort(m)}</option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
 
       <section className="tiles">

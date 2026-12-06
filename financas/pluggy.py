@@ -31,6 +31,16 @@ class PluggyClient:
     def get_item(self, item_id: str) -> dict:
         return self._get(f"{BASE_URL}/items/{item_id}")
 
+    def update_item(self, item_id: str) -> dict:
+        """Pede à Pluggy para consultar o banco agora (PATCH /items/{id}).
+
+        Volta na hora com status UPDATING; a consulta termina em segundos ou
+        minutos, e o resultado aparece em get_item (UPDATED, LOGIN_ERROR...).
+        """
+        r = requests.patch(f"{BASE_URL}/items/{item_id}", headers=self.headers, json={}, timeout=TIMEOUT)
+        r.raise_for_status()
+        return r.json()
+
     def get_accounts(self, item_id: str) -> list[dict]:
         return self._get(f"{BASE_URL}/accounts", {"itemId": item_id}).get("results", [])
 
