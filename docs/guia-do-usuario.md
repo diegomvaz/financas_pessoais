@@ -132,6 +132,9 @@ os vizinhos do mês atual ficam guardados, então abrem na hora.
   salva no navegador.
 - **Conta e cartão**: compras no cartão mostram o final do cartão usado (ex.: "•• 1234"),
   o que separa os cartões virtuais.
+- **Parcelas**: cada parcela aparece no mês dela. O Itaú informa as parcelas já
+  cobradas com a data da compra, e o app as reposiciona (compra + parcela − 1 meses).
+  Parcelas antecipadas ficam no mês em que a antecipação foi cobrada.
 - **Detalhes**: clique numa transação (fora da categoria) para abrir os detalhes. Aparece
   o que o banco informou: horário, quem pagou e quem recebeu um PIX, TED ou boleto (nome,
   CPF/CNPJ, banco, agência e conta), o estabelecimento (razão social, CNPJ, atividade),

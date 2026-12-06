@@ -83,6 +83,7 @@ def sync_item(conn: sqlite3.Connection, pluggy: PluggyClient, profile: Profile, 
                                         "since": date_from})
         if investments is not None:
             db.replace_investments(conn, item_id, investments)
+        db.fix_installment_dates(conn)  # parcelas no mês delas (ver db.transaction_date)
         summary["new"] = conn.execute(count_sql, (item_id,)).fetchone()[0] - before
     # Contas novas podem completar pares de transferência com as já existentes
     transfers.match_transfers(conn, profile.id)

@@ -3,7 +3,8 @@ import json
 import os
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+import calendar
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "financas.db"
@@ -12,7 +13,7 @@ DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "financas.db
 def db_path() -> Path:
     return Path(os.getenv("DB_PATH") or DEFAULT_DB_PATH)
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS items (
@@ -149,6 +150,8 @@ def migrate(conn: sqlite3.Connection) -> None:
             _add_column(conn, "category_rules", "kind", "TEXT NOT NULL DEFAULT 'description'")  # 5
             if added_card:
                 conn.execute("UPDATE transactions SET card_number = json_extract(raw, '$.creditCardMetadata.cardNumber')")
+            if version < 9:
+                fix_installment_dates(conn)  # 9: parcelas do Itaú com a data da compra
             if version < 7:
                 # 7: Extraordinário deixa de ser categoria e vira marcação. A transação
                 # marcada volta à categoria automática (regras ou Pluggy)
@@ -195,6 +198,68 @@ def upsert_account(conn: sqlite3.Connection, acc: dict) -> None:
     )
 
 
+BRASILIA = timedelta(hours=3)  # UTC-3, sem horário de verão desde 2019
+
+
+def _parse(iso: str) -> datetime:
+    return datetime.fromisoformat(iso.replace("Z", "+00:00"))
+
+
+def transaction_date(tx: dict) -> str:
+    """Data a gravar: a da Pluggy, menos nas parcelas lançadas com a data da compra.
+
+    O Itaú manda as parcelas já lançadas (2ª em diante) com a data da compra, e as
+    futuras com a data do mês delas: sem ajuste, as parcelas passadas caem todas no
+    mês da compra. Nesse caso, vale a data da compra + (parcela − 1) meses, a mesma
+    regra das futuras. Parcelas antecipadas (Nubank) têm outra data e ficam como vêm.
+    O `raw` guarda a data original.
+    """
+    date = tx["date"]
+    meta = tx.get("creditCardMetadata") or {}
+    n, purchase = meta.get("installmentNumber"), meta.get("purchaseDate")
+    if not (isinstance(n, int) and n > 1 and purchase):
+        return date
+    try:
+        d, p = _parse(date), _parse(purchase)
+    except ValueError:
+        return date
+    day = (d - BRASILIA).date()
+    if day != (p - BRASILIA).date():
+        return date
+    months = day.month - 1 + n - 1
+    year, month = day.year + months // 12, months % 12 + 1
+    target = day.replace(year=year, month=month, day=min(day.day, calendar.monthrange(year, month)[1]))
+    shifted = d + (target - day)  # mantém o horário da Pluggy
+    return shifted.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def fix_installment_dates(conn: sqlite3.Connection) -> int:
+    """Recalcula a data das parcelas a partir do `raw` (a cada sync e na migração 9).
+
+    Além de transaction_date: entre as parcelas reposicionadas por ela, as da mesma
+    compra na mesma fatura foram antecipadas (ex.: 6ª a 12ª de uma vez); todas ficam
+    na data da primeira delas, quando a antecipação foi cobrada, e não espalhadas pelos
+    meses seguintes. As que já vêm com a data da cobrança (Nubank) ficam como vêm.
+    """
+    rows = conn.execute("SELECT id, date, raw FROM transactions WHERE raw LIKE '%installmentNumber%'").fetchall()
+    new, bills = {}, {}
+    for r in rows:
+        tx = json.loads(r["raw"])
+        new[r["id"]] = transaction_date(tx)
+        meta = tx.get("creditCardMetadata") or {}
+        if new[r["id"]] != tx["date"] and meta.get("billId"):
+            key = (tx.get("accountId"), meta["purchaseDate"], meta.get("totalInstallments"), meta["billId"])
+            bills.setdefault(key, []).append(r["id"])
+    for ids in bills.values():
+        if len(ids) > 1:
+            first = min(ids, key=lambda i: _parse(new[i]))
+            for i in ids:
+                new[i] = new[first]
+    changed = [(new[r["id"]], r["id"]) for r in rows if new[r["id"]] != r["date"]]
+    conn.executemany("UPDATE transactions SET date = ? WHERE id = ?", changed)
+    return len(changed)
+
+
 def upsert_transactions(conn: sqlite3.Connection, txs: list[dict]) -> int:
     ts = now()
     conn.executemany(
@@ -207,7 +272,7 @@ def upsert_transactions(conn: sqlite3.Connection, txs: list[dict]) -> int:
              category_id=excluded.category_id, type=excluded.type, status=excluded.status,
              raw=excluded.raw, synced_at=excluded.synced_at, card_number=excluded.card_number""",
         [
-            (t["id"], t["accountId"], t["date"], t.get("description"), t["amount"],
+            (t["id"], t["accountId"], transaction_date(t), t.get("description"), t["amount"],
              t.get("currencyCode"), t.get("category"), t.get("categoryId"), t.get("type"),
              t.get("status"), json.dumps(t, ensure_ascii=False), ts,
              (t.get("creditCardMetadata") or {}).get("cardNumber"))

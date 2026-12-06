@@ -81,11 +81,12 @@ items 1───n accounts 1───n transactions
 
 - Cada item pertence a um só perfil. Um Item ID que já está em outro perfil é recusado (409).
 - As exclusões são em cascata: remover um item apaga suas contas e transações.
-- A versão do schema fica em `PRAGMA user_version` (atual: 8). As migrações
-  2 → 3 → … → 8 só adicionam o que falta: as colunas `transfer_pair`, `user_category`
+- A versão do schema fica em `PRAGMA user_version` (atual: 9). As migrações
+  2 → 3 → … → 9 só adicionam o que falta: as colunas `transfer_pair`, `user_category`
   e `card_number` (final do cartão, preenchido a partir do `raw` na migração), a
   tabela `category_rules`, a coluna `category_rules.kind` e as tabelas `investments`, `extraordinary` e `snapshots` (a 7 também
-  converte a antiga categoria Extraordinário em marcação). Bancos mais antigos são recriados, porque
+  converte a antiga categoria Extraordinário em marcação; a 9 recalcula a data das
+  parcelas, ver Sincronização). Bancos mais antigos são recriados, porque
   os dados são só um cache da Pluggy e voltam no próximo sync.
 
 ## Sincronização
@@ -97,6 +98,16 @@ antigo responde 410 para aplicações criadas a partir de junho de 2026.
 - **Depois**: baixa de novo a partir da última transação salva menos 30 dias.
   Isso pega transações novas e as pendentes que mudaram.
 - As gravações usam upsert pelo `id` da Pluggy, então rodar várias vezes não duplica nada.
+- **Parcelas do cartão** (`db.transaction_date`, `db.fix_installment_dates`): o Itaú
+  manda as parcelas já lançadas (2ª em diante) com a **data da compra**, e as futuras
+  com a data do mês delas. Sem ajuste, as passadas cairiam todas no mês da compra.
+  Quando a parcela N ≥ 2 vem com a data da compra (dia de Brasília), a coluna `date`
+  recebe a data da compra + (N − 1) meses (último dia do mês, se o dia não existir),
+  a mesma regra das futuras. Entre essas, as da mesma compra na mesma fatura
+  (`billId`) foram antecipadas e ficam todas na data da primeira delas. Parcelas que
+  já vêm com a data da cobrança (antecipações no Nubank) ficam como vêm. O `raw`
+  guarda a data original. Recalculado ao fim de cada sync, pois depende das outras
+  parcelas da compra.
 - Os investimentos de cada conexão são baixados inteiros a cada sync e substituem os
   anteriores. Se essa consulta falhar, o resto do sync segue e os saldos salvos ficam.
 - As chamadas à Pluggy acontecem fora da transação do SQLite, para não segurar o

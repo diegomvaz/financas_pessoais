@@ -134,3 +134,66 @@ def test_migration_7_turns_extraordinary_category_into_flag(tmp_path):
     db.migrate(c)
     assert [tuple(r) for r in c.execute("SELECT profile, transaction_id FROM extraordinary")] == [("pessoal", "t1")]
     assert [r[0] for r in c.execute("SELECT match FROM category_rules")] == ["t2"]  # as outras ficam
+
+
+# --- parcelas do cartão ---------------------------------------------------------------
+
+def installment(n, date, purchase="2026-01-03T13:55:24.000Z", tx_id=None):
+    return {"id": tx_id or f"p{n}", "accountId": "acc", "date": date, "description": f"LOJA {n:02d}/21",
+            "amount": 388.99, "creditCardMetadata": {"installmentNumber": n, "totalInstallments": 21,
+                                                     "purchaseDate": purchase}}
+
+
+def test_installment_with_purchase_date_goes_to_its_month():
+    # Itaú: parcelas já lançadas vêm com a data da compra
+    assert db.transaction_date(installment(11, "2026-01-03T03:00:00.000Z")) == "2026-11-03T03:00:00.000Z"
+    # dia que não existe no mês: o último dia
+    assert db.transaction_date(installment(2, "2026-01-31T03:00:00.000Z", "2026-01-31T15:00:00.000Z")) \
+        == "2026-02-28T03:00:00.000Z"
+    # compra às 22h de Brasília (01h UTC do dia seguinte) ainda é o mesmo dia
+    assert db.transaction_date(installment(3, "2026-01-03T03:00:00.000Z", "2026-01-04T01:00:00.000Z")) \
+        == "2026-03-03T03:00:00.000Z"
+
+
+def test_installment_dates_that_stay():
+    assert db.transaction_date(installment(1, "2026-01-03T03:00:00.000Z")) == "2026-01-03T03:00:00.000Z"
+    # futura (já no mês dela) e antecipada (Nubank, outra data): como vieram
+    assert db.transaction_date(installment(12, "2026-12-28T03:00:00.000Z")) == "2026-12-28T03:00:00.000Z"
+    assert db.transaction_date(installment(9, "2026-03-23T03:00:00.000Z")) == "2026-03-23T03:00:00.000Z"
+    assert db.transaction_date({"id": "x", "date": "2026-05-01T03:00:00.000Z"}) == "2026-05-01T03:00:00.000Z"
+
+
+def test_upsert_and_migration_9_fix_installment_dates(conn):
+    db.upsert_transactions(conn, [installment(5, "2026-01-03T03:00:00.000Z")])
+    assert conn.execute("SELECT date FROM transactions WHERE id = 'p5'").fetchone()[0] == "2026-05-03T03:00:00.000Z"
+    # gravada antes da correção: a migração 9 recalcula a partir do raw
+    conn.execute("UPDATE transactions SET date = '2026-01-03T03:00:00.000Z' WHERE id = 'p5'")
+    conn.execute("PRAGMA user_version = 8")
+    db.migrate(conn)
+    assert conn.execute("SELECT date FROM transactions WHERE id = 'p5'").fetchone()[0] == "2026-05-03T03:00:00.000Z"
+    assert conn.execute("SELECT date FROM transactions WHERE id = 't1'").fetchone()[0] == "2026-11-05T12:00:00Z"
+
+
+def test_anticipated_installments_stay_in_the_bill_that_charged_them(conn):
+    def tx(n, bill):
+        t = installment(n, "2026-03-21T03:00:00.000Z", "2026-03-21T10:00:00.000Z", tx_id=f"s{n}")
+        t["creditCardMetadata"].update(totalInstallments=12, billId=bill)
+        return t
+    # 5ª na fatura de julho; 6ª a 12ª antecipadas juntas na de agosto
+    db.upsert_transactions(conn, [tx(5, "jul")] + [tx(n, "ago") for n in range(6, 13)])
+    db.fix_installment_dates(conn)
+    dates = dict(conn.execute("SELECT id, substr(date, 1, 10) FROM transactions WHERE id LIKE 's%'").fetchall())
+    assert dates["s5"] == "2026-07-21"
+    assert {dates[f"s{n}"] for n in range(6, 13)} == {"2026-08-21"}
+
+
+def test_anticipated_installments_with_their_own_date_stay(conn):
+    # Nubank: antecipadas já vêm com a data da cobrança, que vale mesmo na fatura de outra
+    rows = [installment(3, "2026-03-01T03:00:00.000Z", "2026-01-11T10:00:00.000Z", tx_id="b3"),
+            installment(4, "2026-03-23T03:00:00.000Z", "2026-01-11T10:00:00.000Z", tx_id="b4")]
+    for t in rows:
+        t["creditCardMetadata"]["billId"] = "mar"
+    db.upsert_transactions(conn, rows)
+    db.fix_installment_dates(conn)
+    dates = dict(conn.execute("SELECT id, substr(date, 1, 10) FROM transactions WHERE id LIKE 'b%'").fetchall())
+    assert dates == {"b3": "2026-03-01", "b4": "2026-03-23"}
