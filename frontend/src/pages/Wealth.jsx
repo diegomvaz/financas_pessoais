@@ -118,7 +118,7 @@ export default function Wealth({ profile }) {
       <Card>
         <CardHeader>
           <CardTitle>Para onde foi o dinheiro</CardTitle>
-          <CardDescription>Por mês, nos últimos 12 meses</CardDescription>
+          <CardDescription>Por mês, nos últimos 12 meses · economizado, extraordinário e patrimônio</CardDescription>
           <CardAction>
             <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
           </CardAction>
@@ -126,7 +126,9 @@ export default function Wealth({ profile }) {
         <CardContent>
           {table ? <MonthsTable series={series} /> : <WealthChart series={series} />}
           <p className="mt-3 text-xs text-muted-foreground">
-            A sobra é aproximada: compras no cartão contam no mês da compra, e a conta só paga a fatura depois.
+            O patrimônio de cada mês é estimado a partir do de hoje, descontando o que entrou e saiu depois;
+            não vê a valorização dos investimentos nem o que não está conectado. A sobra também é aproximada:
+            compras no cartão contam no mês da compra, e a conta só paga a fatura depois.
           </p>
         </CardContent>
       </Card>
@@ -159,6 +161,7 @@ function MonthsTable({ series }) {
   const cols = [
     ['income', 'Receitas'], ['expenses', 'Despesas'], ['result', 'Economizado'],
     ['invested', 'Investido'], ['extraordinary', 'Extraordinário'], ['free', 'Sobra'],
+    ['net_worth', 'Patrimônio'],
   ]
   return (
     <Table>
@@ -172,11 +175,14 @@ function MonthsTable({ series }) {
         {series.map((s) => (
           <TableRow key={s.month}>
             <TableCell>{monthShort(s.month)}</TableCell>
-            {cols.map(([k]) => (
-              <TableCell key={k} className={cn('tabular text-right', (k === 'result' || k === 'free') && s[k] < 0 && 'text-negative')}>
-                {money(s[k])}
-              </TableCell>
-            ))}
+            {cols.map(([k]) => {
+              const v = k === 'extraordinary' ? -s[k] : s[k]  // como no gráfico: + entrou, − saiu
+              return (
+                <TableCell key={k} className={cn('tabular text-right', (k === 'result' || k === 'free') && v < 0 && 'text-negative')}>
+                  {money(v)}
+                </TableCell>
+              )
+            })}
           </TableRow>
         ))}
       </TableBody>

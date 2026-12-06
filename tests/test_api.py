@@ -292,8 +292,12 @@ def test_extraordinary_leaves_monthly_view_and_goes_to_wealth(client):
         assert w["month"] == "2026-11" and len(w["series"]) == 12 and w["series"][0]["month"] == "2025-12"
         nov = w["series"][-1]
         assert nov == {"month": "2026-11", "income": 5000.0, "expenses": 180.0, "result": 4820.0,
-                       "invested": 1500.0, "extraordinary": 300.0, "free": 3020.0}
+                       "invested": 1500.0, "extraordinary": 300.0, "free": 3020.0, "net_worth": 3500.0}
         assert w["series"][0]["result"] == 0
+        # patrimônio estimado para trás: o de hoje (3500) menos o que mudou em novembro (4820 − 300)
+        assert w["series"][-2]["net_worth"] == -1020.0
+        # pedindo outubro, novembro (depois do período) também sai da conta
+        assert get(client, "/api/wealth?month=2026-10", "pessoal").json["series"][-1]["net_worth"] == -1020.0
         # investimentos 2500 + conta 1000; a fatura do cartão não entra; o CDB zerado fica de fora
         net = w["netWorth"]
         assert (net["investments"], net["accounts"], net["total"]) == (2500.0, 1000.0, 3500.0)

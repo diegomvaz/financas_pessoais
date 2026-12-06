@@ -213,7 +213,8 @@ def net_worth(conn: sqlite3.Connection, profile: str) -> dict:
             "total": round(invested + in_accounts, 2), "items": items}
 
 
-def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12) -> dict:
+def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12,
+           net_worth_now: float | None = None) -> dict:
     """Visão de patrimônio: para onde foi o dinheiro em cada mês, até `until` (inclusive).
 
     Por mês: o resultado da visão mensal (receitas − despesas, com as receitas do
@@ -221,6 +222,10 @@ def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12)
     (saídas − entradas) e a sobra = resultado − investido − extraordinário, o que
     ficou (ou saiu) do dinheiro em conta. A sobra é uma aproximação: compras no
     cartão contam no mês da compra, e a conta só paga a fatura depois.
+    Com `net_worth_now` (o patrimônio de hoje), estima o patrimônio no fim de cada mês
+    andando para trás: o de hoje menos o que mudou depois (resultado + entradas − saídas
+    extraordinárias; investir só muda o dinheiro de lugar). Não vê valorização nem
+    perda dos investimentos, nem o que não está conectado.
     Traz também as transações extraordinárias do período.
     """
     keys = [_add_months(until, -i) for i in range(months - 1, -1, -1)]
@@ -230,11 +235,15 @@ def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12)
                    COALESCE(SUM(CASE WHEN {_EXCLUDED_SQL} THEN {EXPENSE_SQL} END), 0) AS expenses,
                    COALESCE(SUM(CASE WHEN {_IS_INVESTMENT} THEN -{FLOW_SQL} END), 0) AS invested,
                    COALESCE(SUM(CASE WHEN {_IS_EXTRAORDINARY} THEN -{FLOW_SQL} END), 0) AS extraordinary
-            {_USER_TX} AND substr(t.date, 1, 7) BETWEEN ? AND ?
+            {_USER_TX} AND substr(t.date, 1, 7) >= ?
             GROUP BY 1""",
-        (profile, keys[0], keys[-1]),
+        (profile, keys[0]),
     ).fetchall()
     by_month = {r["month"]: r for r in rows}
+    # o que mudou depois do período (quando `until` não é o mês atual); meses depois do
+    # atual só têm parcelas futuras do cartão, que ainda não saíram de lugar nenhum
+    now = date.today().strftime("%Y-%m")
+    later = sum(r["income"] - r["expenses"] - r["extraordinary"] for r in rows if until < r["month"] <= now)
     series = []
     for k in keys:
         r = by_month.get(k)
@@ -244,6 +253,11 @@ def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12)
         series.append({"month": k, "income": round(income, 2), "expenses": round(expenses, 2),
                        "result": round(result, 2), "invested": round(invested, 2),
                        "extraordinary": round(extra, 2), "free": round(result - invested - extra, 2)})
+    if net_worth_now is not None:
+        running = net_worth_now - later
+        for s in reversed(series):
+            s["net_worth"] = round(running, 2)
+            running -= s["result"] - s["extraordinary"]
     extraordinary = _transaction_rows(
         conn, profile, f"{_IS_EXTRAORDINARY} AND substr(t.date, 1, 7) BETWEEN ? AND ?", (keys[0], keys[-1]))
     return {"series": series, "extraordinary": extraordinary}

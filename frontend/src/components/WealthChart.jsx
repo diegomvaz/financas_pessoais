@@ -1,23 +1,53 @@
-import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { useMemo } from 'react'
+import { Bar, CartesianGrid, ComposedChart, LabelList, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { axisMoney, money, monthShort, monthTitle } from '../format'
 
-// Para onde foi o dinheiro em cada mês: economizado (resultado da visão mensal),
-// investido e extraordinário, em colunas agrupadas sobre o zero (podem ser negativos:
-// mês no vermelho, resgate maior que aplicação, entrada extraordinária).
-// Cores: slots 3, 7 e 4 da paleta validada (--saved/--invested/--extraordinary).
+// Evolução mês a mês, num eixo só (tudo em reais):
+// - barras: o economizado (resultado da visão mensal; negativo = gastou mais do que
+//   entrou) e o extraordinário pelo fluxo (+ entrou, − saiu);
+// - linha: o patrimônio estimado no fim de cada mês.
+// Cores: --saved e --extraordinary da paleta validada; a linha em tom neutro, distinta
+// das barras pela forma.
 const WEALTH_SERIES = {
-  result: { label: 'Economizado', color: 'var(--saved)' },
-  invested: { label: 'Investido', color: 'var(--invested)' },
-  extraordinary: { label: 'Extraordinário', color: 'var(--extraordinary)' },
+  result: { label: 'Economizado / gasto', color: 'var(--saved)' },
+  extraFlow: { label: 'Extraordinário', color: 'var(--extraordinary)' },
+  net_worth: { label: 'Patrimônio (estimado)', color: 'var(--foreground)' },
 }
 const ORDER = Object.keys(WEALTH_SERIES)
+const signed = (v) => `${v >= 0 ? '+' : '−'} ${money(Math.abs(v))}`
+
+// Rótulos seletivos, para não poluir: só as barras grandes (≥ 15% da maior), uma por
+// mês (a maior, para os rótulos não se encostarem), e o último ponto do patrimônio. Valor curto ("242 mil"), na cor do texto secundário.
+const short = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 0 })
+const shortSigned = (v) => `${v < 0 ? '−' : '+'}${short.format(Math.abs(v))}`
+// contorno na cor do card: o rótulo continua legível quando a linha passa por ele
+const LABEL = { fontSize: 11, fill: 'var(--muted-foreground)', textAnchor: 'middle', stroke: 'var(--card)', strokeWidth: 3, paintOrder: 'stroke' }
+
+// `show`: os valores que levam rótulo nesta série (o índice que o Recharts passa ao
+// rótulo nem sempre é o do mês, então a escolha vai pelo valor)
+function BarLabel({ x, y, width, height, value, show }) {
+  if (value == null || !show.has(value)) return null
+  const top = Math.min(y, y + height)
+  const bottom = Math.max(y, y + height)
+  // acima da barra positiva, abaixo da negativa
+  return <text {...LABEL} x={x + width / 2} y={value >= 0 ? top - 5 : bottom + 13}>{shortSigned(value)}</text>
+}
 
 export default function WealthChart({ series }) {
-  const max = Math.max(0, ...series.flatMap((s) => ORDER.map((k) => Math.abs(s[k]))))
+  const data = useMemo(() => series.map((s) => ({ ...s, extraFlow: -s.extraordinary })), [series])
+  const max = Math.max(0, ...data.flatMap((s) => ORDER.map((k) => Math.abs(s[k] ?? 0))))
+  const barMax = Math.max(0, ...data.flatMap((s) => [Math.abs(s.result), Math.abs(s.extraFlow)]))
+  // por mês, a barra que leva rótulo (ou nenhuma)
+  const show = { result: new Set(), extraFlow: new Set() }
+  for (const s of data) {
+    const k = Math.abs(s.result) >= Math.abs(s.extraFlow) ? 'result' : 'extraFlow'
+    if (Math.abs(s[k]) >= barMax * 0.15) show[k].add(s[k])
+  }
+  const last = data.length - 1
   return (
     <ChartContainer config={WEALTH_SERIES} className="aspect-auto h-72 w-full">
-      <BarChart data={series} barGap={2} margin={{ top: 8, right: 0, left: 0, bottom: 0 }} accessibilityLayer>
+      <ComposedChart data={data} barGap={2} margin={{ top: 20, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} interval="preserveStartEnd"
           tickFormatter={monthShort} />
@@ -27,19 +57,27 @@ export default function WealthChart({ series }) {
           cursor={{ fill: 'var(--muted)', radius: 6 }}
           content={
             <ChartTooltipContent
-              className="min-w-52"
+              className="min-w-56"
               labelFormatter={(_, payload) => monthTitle(payload[0].payload.month)}
               formatter={(value, name, item, index) => (
                 <>
                   <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: item.color }} />
                   <span className="flex flex-1 justify-between gap-4">
                     <span className="text-muted-foreground">{WEALTH_SERIES[name]?.label ?? name}</span>
-                    <span className="tabular font-medium text-foreground">{money(value)}</span>
+                    <span className="tabular font-medium text-foreground">
+                      {name === 'net_worth' ? money(value) : signed(value)}
+                    </span>
                   </span>
                   {index === ORDER.length - 1 && (
-                    <span className="mt-1 flex w-full justify-between gap-4 border-t pt-1">
-                      <span className="text-muted-foreground">Sobra em conta</span>
-                      <span className="tabular font-medium text-foreground">{money(item.payload.free)}</span>
+                    <span className="mt-1 w-full space-y-0.5 border-t pt-1">
+                      <span className="flex justify-between gap-4">
+                        <span className="text-muted-foreground">Investido</span>
+                        <span className="tabular font-medium text-foreground">{signed(item.payload.invested)}</span>
+                      </span>
+                      <span className="flex justify-between gap-4">
+                        <span className="text-muted-foreground">Sobra em conta</span>
+                        <span className="tabular font-medium text-foreground">{signed(item.payload.free)}</span>
+                      </span>
                     </span>
                   )}
                 </>
@@ -48,11 +86,23 @@ export default function WealthChart({ series }) {
           }
         />
         <ChartLegend content={<ChartLegendContent />} itemSorter={(item) => ORDER.indexOf(item.dataKey)} />
-        {ORDER.map((k) => (
-          // radius nas pontas: em valores negativos, o Recharts inverte a barra e o arredondamento vai junto
-          <Bar key={k} dataKey={k} fill={`var(--color-${k})`} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
-        ))}
-      </BarChart>
+        {/* radius nas pontas: em valores negativos, o Recharts inverte a barra e o arredondamento vai junto */}
+        <Bar dataKey="result" fill="var(--color-result)" radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false}>
+          <LabelList dataKey="result" content={(p) => <BarLabel {...p} show={show.result} />} />
+        </Bar>
+        <Bar dataKey="extraFlow" fill="var(--color-extraFlow)" radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false}>
+          <LabelList dataKey="extraFlow" content={(p) => <BarLabel {...p} show={show.extraFlow} />} />
+        </Bar>
+        <Line dataKey="net_worth" type="linear" stroke="var(--color-net_worth)" strokeWidth={2}
+          dot={{ r: 3, fill: 'var(--color-net_worth)', stroke: 'var(--background)', strokeWidth: 2 }}
+          activeDot={{ r: 5, stroke: 'var(--background)', strokeWidth: 2 }} isAnimationActive={false}>
+          <LabelList dataKey="net_worth" content={({ x, y, value, index }) => index === last && value != null && (
+            <text {...LABEL} x={x} y={y - 10} textAnchor="end" fill="var(--foreground)" fontWeight={500}>
+              {short.format(value)}
+            </text>
+          )} />
+        </Line>
+      </ComposedChart>
     </ChartContainer>
   )
 }

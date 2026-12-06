@@ -216,7 +216,10 @@ pendente cancelada) continua no banco local.
   até o mês pedido (padrão: o atual). Por mês: `income` e `expenses` da visão mensal
   (receitas do mês, não a média), `result` = receitas − despesas, `invested`
   (aplicado − resgatado), `extraordinary` (saídas − entradas) e `free` = result −
-  invested − extraordinary, a sobra em conta. Traz também as transações
+  invested − extraordinary, a sobra em conta, e `net_worth`, o patrimônio estimado no
+  fim do mês: o de hoje (`netWorth.total`) menos o que mudou depois (result −
+  extraordinary de cada mês seguinte, inclusive os posteriores ao período), sem
+  valorização dos investimentos. Traz também as transações
   extraordinárias do período (com a categoria de cada uma) e `netWorth`
   (`reports.net_worth`): o patrimônio de agora, investimentos + contas `BANK`, com a
   composição em `items` (cada aplicação, as de mesmo nome na mesma conexão somadas,

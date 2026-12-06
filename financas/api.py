@@ -243,11 +243,12 @@ def wealth():
     """Visão de patrimônio: os 12 meses até o mês pedido (padrão: o atual)."""
     conn, pid = get_db(), g.profile.id
     month = month_param(conn, pid)
+    net = reports.net_worth(conn, pid)
     return {
         "month": month,
         "months": reports.available_months(conn, pid),
-        "netWorth": reports.net_worth(conn, pid),
-        **reports.wealth(conn, pid, month),
+        "netWorth": net,
+        **reports.wealth(conn, pid, month, net_worth_now=net["total"]),
     }
 
 
