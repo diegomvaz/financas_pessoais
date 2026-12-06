@@ -71,6 +71,7 @@ def sync_item(conn: sqlite3.Connection, pluggy: PluggyClient, profile: Profile, 
     except requests.RequestException as e:
         log.warning("investimentos do item %s: %s", item_id, e)
         investments = None
+    movements = fetch_investment_movements(conn, pluggy, investments or [])
 
     count_sql = "SELECT COUNT(*) FROM transactions t JOIN accounts a ON a.id = t.account_id WHERE a.item_id = ?"
     with db.transaction(conn, immediate=True):
@@ -83,6 +84,8 @@ def sync_item(conn: sqlite3.Connection, pluggy: PluggyClient, profile: Profile, 
                                         "since": date_from})
         if investments is not None:
             db.replace_investments(conn, item_id, investments)
+        for investment_id, txs in movements.items():
+            db.replace_investment_transactions(conn, item_id, investment_id, txs)
         db.fix_installment_dates(conn)  # parcelas no mês delas (ver db.transaction_date)
         summary["new"] = conn.execute(count_sql, (item_id,)).fetchone()[0] - before
     # Contas novas podem completar pares de transferência com as já existentes
@@ -90,6 +93,22 @@ def sync_item(conn: sqlite3.Connection, pluggy: PluggyClient, profile: Profile, 
     rules.apply_rules(conn, profile.id)  # transações novas recebem as suas categorias
     save_snapshot(conn, profile.id)
     return summary
+
+
+def fetch_investment_movements(conn: sqlite3.Connection, pluggy: PluggyClient,
+                               investments: list[dict]) -> dict[str, list[dict]]:
+    """Movimentações de cada investimento. Os já resgatados que já têm movimentações
+    gravadas não mudam mais e não são consultados de novo. Uma falha deixa as gravadas."""
+    known = {r[0] for r in conn.execute("SELECT DISTINCT investment_id FROM investment_transactions")}
+    result = {}
+    for inv in investments:
+        if inv.get("status") == "TOTAL_WITHDRAWAL" and inv["id"] in known:
+            continue
+        try:
+            result[inv["id"]] = pluggy.get_investment_transactions(inv["id"])
+        except requests.RequestException as e:
+            log.warning("movimentações do investimento %s: %s", inv["id"], e)
+    return result
 
 
 def today_brasilia() -> str:

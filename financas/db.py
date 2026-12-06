@@ -13,7 +13,7 @@ DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "financas.db
 def db_path() -> Path:
     return Path(os.getenv("DB_PATH") or DEFAULT_DB_PATH)
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS items (
@@ -83,6 +83,23 @@ SCHEMA = [
         created_at      TEXT NOT NULL,
         PRIMARY KEY (profile, transaction_id)
     )""",
+    # Movimentações de cada investimento (GET /investments/{id}/transactions): compra,
+    # venda, rendimento, imposto. Sem FK para investments, que é trocada inteira a cada sync
+    """CREATE TABLE IF NOT EXISTS investment_transactions (
+        id              TEXT PRIMARY KEY,
+        investment_id   TEXT NOT NULL,
+        item_id         TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+        date            TEXT NOT NULL,
+        type            TEXT,                       -- BUY, SELL, INTEREST, TAX, TRANSFER, AMORTIZATION
+        description     TEXT,
+        quantity        REAL,
+        value           REAL,                       -- preço da cota
+        amount          REAL,                       -- bruto
+        net_amount      REAL,                       -- líquido: o que entrou ou saiu da conta
+        raw             TEXT NOT NULL,
+        synced_at       TEXT NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_invtx_investment ON investment_transactions(investment_id)",
     # Foto do patrimônio de cada dia (data de Brasília), gravada a cada sync: a Pluggy só
     # dá o saldo de agora, então o histórico mês a mês vem daqui. A última do dia vale.
     """CREATE TABLE IF NOT EXISTS snapshots (
@@ -145,7 +162,8 @@ def migrate(conn: sqlite3.Connection) -> None:
             _add_column(conn, "transactions", "transfer_pair", "TEXT")   # 3: transfers.py
             _add_column(conn, "transactions", "user_category", "TEXT")   # 4: rules.py
             added_card = _add_column(conn, "transactions", "card_number", "TEXT")  # 5
-            for stmt in SCHEMA:  # cria o que faltar (CREATE ... IF NOT EXISTS; 6: investments; 8: snapshots)
+            for stmt in SCHEMA:  # cria o que faltar (CREATE ... IF NOT EXISTS; 6: investments; 8: snapshots;
+                               # 10: investment_transactions)
                 conn.execute(stmt)
             _add_column(conn, "category_rules", "kind", "TEXT NOT NULL DEFAULT 'description'")  # 5
             if added_card:
@@ -280,6 +298,21 @@ def upsert_transactions(conn: sqlite3.Connection, txs: list[dict]) -> int:
         ],
     )
     return len(txs)
+
+
+def replace_investment_transactions(conn: sqlite3.Connection, item_id: str, investment_id: str,
+                                    txs: list[dict]) -> None:
+    """Troca as movimentações gravadas de um investimento pelas recebidas."""
+    conn.execute("DELETE FROM investment_transactions WHERE investment_id = ?", (investment_id,))
+    ts = now()
+    conn.executemany(
+        """INSERT OR REPLACE INTO investment_transactions
+           (id, investment_id, item_id, date, type, description, quantity, value, amount, net_amount, raw, synced_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        [(t["id"], investment_id, item_id, t["date"], t.get("type"), t.get("description"), t.get("quantity"),
+          t.get("value"), t.get("amount"), t.get("netAmount"), json.dumps(t, ensure_ascii=False), ts)
+         for t in txs],
+    )
 
 
 def save_snapshot(conn: sqlite3.Connection, profile: str, day: str, net_worth: dict) -> None:

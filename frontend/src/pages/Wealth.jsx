@@ -2,16 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Landmark, PiggyBank, Sparkles, TrendingUp } from 'lucide-react'
 import { api } from '../api'
 import CategoryBars from '../components/CategoryBars'
+import InvestmentMovements from '../components/InvestmentMovements'
 import Stat from '../components/Stat'
 import TransactionList from '../components/TransactionList'
 import WealthChart from '../components/WealthChart'
 import { EMPTY_FILTERS } from '../filters'
-import { money, monthShort, monthTitle } from '../format'
+import { investmentSubtype, money, monthShort, monthTitle } from '../format'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 
 const sum = (series, key) => series.reduce((s, m) => s + m[key], 0)
@@ -31,13 +33,24 @@ export default function Wealth({ profile }) {
   const refresh = useCallback(() => setReload((n) => n + 1), [])
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const txCard = useRef(null)
-  const filterCategory = useCallback((label) => {
+  // tabela de baixo: transações extraordinárias ou movimentações dos investimentos
+  const [tab, setTab] = useState('extraordinary')
+  const [investment, setInvestment] = useState(null)  // chave da linha da composição
+  const showTable = (which) => {
+    setTab(which)
+    txCard.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  const filterCategory = (label) => {
     setFilters((f) => {
       const only = f.categories.length === 1 && f.categories[0] === label
       return { ...f, categories: only ? [] : [label] }  // clicar de novo tira o filtro
     })
-    txCard.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [])
+    showTable('extraordinary')
+  }
+  const selectInvestment = (key) => {
+    setInvestment((k) => (k === key ? null : key))  // clicar de novo tira o filtro
+    showTable('investments')
+  }
 
   useEffect(() => {
     api.get('/api/wealth').then(setData).catch((e) => setError(e.message))
@@ -59,7 +72,19 @@ export default function Wealth({ profile }) {
   if (error) return <p className="text-negative">{error}</p>
   if (!data) return <WealthSkeleton />
 
-  const { series, extraordinary } = data
+  const { series, extraordinary, movements } = data
+  const tabs = (
+    <Tabs value={tab} onValueChange={setTab}>
+      <TabsList aria-label="O que mostrar na tabela">
+        <TabsTrigger value="extraordinary">
+          Extraordinárias <Badge variant="secondary" className="tabular h-4 px-1 text-[10px]">{extraordinary.length}</Badge>
+        </TabsTrigger>
+        <TabsTrigger value="investments">
+          Investimentos <Badge variant="secondary" className="tabular h-4 px-1 text-[10px]">{movements.length}</Badge>
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
+  )
   const first = series[0].month
   const saved = sum(series, 'result')
   const extra = sum(series, 'extraordinary')
@@ -105,7 +130,8 @@ export default function Wealth({ profile }) {
             <CardTitle>Composição do patrimônio</CardTitle>
             <CardDescription>Hoje, por aplicação e conta · sem bens, dívidas e faturas a pagar</CardDescription>
           </CardHeader>
-          <CardContent><Composition items={net.items} total={net.total} /></CardContent>
+          <CardContent><Composition items={net.items} total={net.total} selected={investment}
+            onSelect={selectInvestment} /></CardContent>
         </Card>
         <Card>
           <CardHeader>
@@ -138,15 +164,21 @@ export default function Wealth({ profile }) {
 
       {/* overflow-clip: o cabeçalho da tabela gruda no topo da página, como no Painel */}
       <Card ref={txCard} className="scroll-mt-4 overflow-clip">
-        <CardHeader>
-          <CardTitle>Transações extraordinárias</CardTitle>
+        {/* no celular as abas vão para o conteúdo: o cabeçalho fica com uma coluna só */}
+        <CardHeader className="max-sm:!grid-cols-1">
+          <CardTitle>{tab === 'extraordinary' ? 'Transações extraordinárias' : 'Movimentações dos investimentos'}</CardTitle>
           <CardDescription>
             De {monthTitle(first).toLowerCase()} a {monthTitle(data.month).toLowerCase()}
+            {tab === 'investments' && ' · clique numa aplicação da composição para filtrar'}
           </CardDescription>
-          <CardAction><Badge variant="secondary" className="tabular">{extraordinary.length}</Badge></CardAction>
+          {/* ao lado do título; no celular, numa linha própria abaixo (não cabe) */}
+          <CardAction className="hidden sm:block">{tabs}</CardAction>
         </CardHeader>
         <CardContent>
-          {extraordinary.length ? (
+          <div className="mb-3 sm:hidden">{tabs}</div>
+          {tab === 'investments' ? (
+            <InvestmentMovements movements={movements} selected={investment} onClear={() => setInvestment(null)} />
+          ) : extraordinary.length ? (
             <TransactionList transactions={extraordinary} categories={categories} editable={!profile.readOnly}
               onChanged={refresh} filters={filters} onFiltersChange={setFilters} outsideToggle={false} withYear />
           ) : (
@@ -193,28 +225,33 @@ function MonthsTable({ series }) {
   )
 }
 
-// Subtipos da Pluggy, para a linha de detalhe de cada aplicação ou conta
-const SUBTYPE = {
-  TREASURY: 'Tesouro Direto', CDB: 'CDB', LCI: 'LCI', LCA: 'LCA', LC: 'LC', CRI: 'CRI', CRA: 'CRA',
-  DEBENTURE: 'Debênture', REAL_ESTATE_FUND: 'Fundo imobiliário', STOCK: 'Ações', BDR: 'BDR',
-  CHECKING_ACCOUNT: 'Conta corrente', SAVINGS_ACCOUNT: 'Poupança',
-}
 const monthYear = (iso) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 
 // Composição do patrimônio: cada aplicação e conta, com a barra proporcional à maior,
 // o valor e a % do total. Aplicação em roxo (a cor de Investido), conta em cinza; o
 // tipo vem escrito na linha de detalhe, então a cor não é a única pista.
-function Composition({ items, total }) {
+// Cada aplicação é clicável (`onSelect`): mostra as movimentações dela na tabela de baixo.
+function Composition({ items, total, selected, onSelect }) {
   if (!items.length) return <p className="py-6 text-center text-sm text-muted-foreground">Nenhum saldo ainda.</p>
   const max = Math.max(...items.map((x) => x.balance))
   return (
-    <div className="space-y-3">
+    <div className="space-y-0.5">
       {items.map((x, i) => {
-        const detail = [SUBTYPE[x.subtype] ?? x.type, x.institution,
+        const detail = [investmentSubtype(x.subtype) ?? x.type, x.institution,
           x.due_date && `vence ${monthYear(x.due_date)}`].filter(Boolean)
         const gain = x.applied ? x.balance - x.applied : null
+        const clickable = x.kind === 'investment' && x.key
+        const active = clickable && selected === x.key
+        const Row = clickable ? 'button' : 'div'
         return (
-          <div key={`${x.kind}-${x.name}-${i}`}>
+          <Row key={`${x.kind}-${x.name}-${i}`}
+            {...(clickable && {
+              type: 'button', onClick: () => onSelect?.(x.key), 'aria-pressed': active,
+              title: active ? 'Clique para ver as movimentações de todos' : 'Clique para ver as movimentações',
+            })}
+            className={cn('-mx-2 block w-[calc(100%+1rem)] rounded-md px-2 py-1.5 text-left',
+              clickable && 'cursor-pointer transition-[opacity,background-color] hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 focus-visible:outline-none',
+              active && 'bg-muted/60', selected && !active && 'opacity-50 hover:opacity-100')}>
             <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
               <span className="min-w-0">
                 <span className="block truncate font-medium" title={x.name}>{x.name}</span>
@@ -234,7 +271,7 @@ function Composition({ items, total }) {
               <div className={cn('h-full rounded-full', x.kind === 'investment' ? 'bg-[var(--invested)]' : 'bg-muted-foreground/50')}
                 style={{ width: `${Math.max(0, (x.balance / max) * 100)}%` }} />
             </div>
-          </div>
+          </Row>
         )
       })}
     </div>

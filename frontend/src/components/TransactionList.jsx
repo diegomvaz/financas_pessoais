@@ -1,23 +1,19 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { categoryPt, dateShort, dayHeader, money } from '../format'
-import { DEFAULT_SORT, nextSort, sortRows } from '../sort'
+import { DEFAULT_SORT, isDefault, nextSort, sortRows } from '../sort'
 import { CLEAR, applyFilters, anyActive, isActive, optionsOf } from '../filters'
 import {
   DateFilter, DescriptionFilter, FilterButton, FilterChips, ListFilterSection, ValueFilter,
 } from './ColumnFilters'
-import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import CategoryPicker from './CategoryPicker'
+import { MobileFilters, MobileSort, SortHeader } from './TableControls'
 import { useMediaQuery } from '../media'
 import { OUTSIDE, accountText } from '../transactions'
 import TransactionDetail from './TransactionDetail'
@@ -67,7 +63,7 @@ function Tags({ t, outside }) {
 // a tabela caber sem rolagem lateral (que impediria o cabeçalho fixo)
 const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true })
 const COLUMNS = [
-  { key: 'date', label: 'Data', first: 'desc', className: 'w-24', compare: (a, b) => a.date.localeCompare(b.date) },
+  { key: 'date', label: 'Data', first: 'asc', className: 'w-24', compare: (a, b) => a.date.localeCompare(b.date) },
   { key: 'description', label: 'Descrição', first: 'asc', compare: (a, b) => collator.compare(a.description ?? '', b.description ?? '') },
   { key: 'category', label: 'Categoria', first: 'asc', className: 'w-[20%]',
     compare: (a, b) => collator.compare(categoryPt(a.category) ?? '', categoryPt(b.category) ?? '') },
@@ -75,95 +71,19 @@ const COLUMNS = [
   { key: 'value', label: 'Valor', first: 'desc', align: 'right', className: 'w-36', compare: (a, b) => a.flow - b.flow },
 ]
 const BY_KEY = Object.fromEntries(COLUMNS.map((c) => [c.key, c]))
-function SortHeader({ column, sort, onSort, filter }) {
-  const i = sort.findIndex((s) => s.key === column.key)
-  const active = i >= 0 ? sort[i] : null
-  const Icon = active ? (active.dir === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown
-  return (
-    <TableHead
-      className={cn(column.className, column.align === 'right' && 'text-right')}
-      aria-sort={active && i === 0 ? (active.dir === 'asc' ? 'ascending' : 'descending') : undefined}
-    >
-      <div className={cn('flex items-center gap-0.5', column.align === 'right' && 'flex-row-reverse')}>
-        <button
-          type="button"
-          onClick={(e) => onSort(column.key, e.ctrlKey || e.metaKey)}
-          title="Clique para ordenar · Ctrl+clique para ordenar por mais de uma coluna"
-          className={cn('group/sort -mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 hover:text-foreground',
-            'focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
-            column.align === 'right' && 'flex-row-reverse', active ? 'text-foreground' : 'text-muted-foreground')}
-        >
-          {column.label}
-          <Icon className={cn('size-3.5', !active && 'opacity-0 group-hover/sort:opacity-60')} aria-hidden="true" />
-          {active && sort.length > 1 && (
-            <span className="text-[10px] leading-none text-muted-foreground tabular" aria-label={`prioridade ${i + 1}`}>{i + 1}</span>
-          )}
-        </button>
-        {filter}
-      </div>
-    </TableHead>
-  )
-}
-
 // Rótulos como aparecem na tela (os filtros comparam por eles)
 const label = (t) => ({ category: categoryPt(t.category) ?? 'Sem categoria', account: accountText(t) })
 
-// Celular: sem cabeçalho de colunas, os filtros ficam num botão só
-function MobileFilters({ active, sections, onOpenChange }) {
-  return (
-    <Popover onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <Button variant={active ? 'secondary' : 'outline'} className="md:hidden" aria-label="Filtros">
-          <ListFilter /> Filtros
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="max-h-[70vh] w-80 space-y-4 overflow-auto">
-        {COLUMNS.map((c) => (
-          <section key={c.key} className="space-y-2">
-            <p className="text-sm font-medium">{c.label}</p>
-            {sections[c.key]}
-          </section>
-        ))}
-      </PopoverContent>
-    </Popover>
-  )
-}
-
 // Celular: ordenação por um menu, uma coluna por vez (a tabela soma colunas com Ctrl+clique)
 const MOBILE_SORTS = [
-  { key: 'date', dir: 'desc', label: 'Data: mais recente' },
   { key: 'date', dir: 'asc', label: 'Data: mais antiga' },
+  { key: 'date', dir: 'desc', label: 'Data: mais recente' },
   { key: 'value', dir: 'asc', label: 'Maiores saídas' },
   { key: 'value', dir: 'desc', label: 'Maiores entradas' },
   { key: 'description', dir: 'asc', label: 'Descrição (A–Z)' },
   { key: 'category', dir: 'asc', label: 'Categoria (A–Z)' },
   { key: 'account', dir: 'asc', label: 'Conta (A–Z)' },
 ]
-const sortId = (s) => `${s.key}:${s.dir}`
-function MobileSort({ sort, onChange, active }) {
-  // Ordem vinda da tabela com várias colunas: nenhuma opção marcada
-  const value = sort.length === 1 ? sortId(sort[0]) : ''
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant={active ? 'secondary' : 'outline'} size="icon" className="md:hidden" aria-label="Ordenar"
-          title="Ordenar">
-          <ArrowUpDown />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuLabel>Ordenar por</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={value}
-          onValueChange={(v) => { const o = MOBILE_SORTS.find((m) => sortId(m) === v); onChange([{ key: o.key, dir: o.dir }]) }}>
-          {MOBILE_SORTS.map((o) => (
-            <DropdownMenuRadioItem key={sortId(o)} value={sortId(o)}>{o.label}</DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
 // Fora dos totais da visão mensal, ocultáveis pelo interruptor: transferências entre
 // suas contas, pagamentos de fatura, investimentos e extraordinários (todo `kind`)
 const isMovement = (t) => Boolean(t.kind)
@@ -247,7 +167,7 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
   }
 
   const sorted = useMemo(() => sortRows(filtered, sort, BY_KEY), [filtered, sort])
-  const isDefaultSort = sort.length === 1 && sort[0].key === 'date' && sort[0].dir === 'desc'
+  const isDefaultSort = isDefault(sort)
   // Só a tabela (telas largas) ordena pelo cabeçalho
   const showResetSort = wide && searched.length > 0 && !isDefaultSort
 
@@ -295,8 +215,8 @@ export default memo(function TransactionList({ transactions, categories = NO_CAT
             aria-label="Buscar transações"
           />
         </div>
-        <MobileFilters active={anyActive(filters)} sections={sections} onOpenChange={setHolding} />
-        <MobileSort sort={sort} onChange={setSort} active={!isDefaultSort} />
+        <MobileFilters columns={COLUMNS} active={anyActive(filters)} sections={sections} onOpenChange={setHolding} />
+        <MobileSort options={MOBILE_SORTS} sort={sort} onChange={setSort} active={!isDefaultSort} />
       </div>
       {(movementCount > 0 || showResetSort) && (
         <div className="flex items-center gap-2">

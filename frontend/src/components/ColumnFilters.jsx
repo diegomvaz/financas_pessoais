@@ -53,9 +53,11 @@ export function DateFilter({ filters, set }) {
   )
 }
 
+// Sem autoFocus: no popover da coluna (computador) o Radix já foca o primeiro campo;
+// no botão Filtros do celular, o foco automático abriria o teclado sem a pessoa pedir
 export function DescriptionFilter({ filters, set }) {
   return (
-    <Input placeholder="Contém…" value={filters.description} autoFocus
+    <Input placeholder="Contém…" value={filters.description}
       onChange={(e) => set({ description: e.target.value })} aria-label="Descrição contém" />
   )
 }
@@ -115,13 +117,16 @@ export function ValueFilter({ filters, set }) {
   )
 }
 
-function chipText(key, f) {
+// Nomes das colunas nas etiquetas; outra tabela pode trocá-los (`names` em FilterChips)
+const NAMES = { description: 'Descrição', category: 'Categoria', account: 'Conta' }
+
+function chipText(key, f, names = NAMES) {
   const list = (items) => (items.length <= 2 ? items.join(', ') : `${items.slice(0, 2).join(', ')} +${items.length - 2}`)
   switch (key) {
     case 'date': return `Dias ${f.dayFrom || '1'}–${f.dayTo || '31'}`
-    case 'description': return `Descrição contém “${f.description.trim()}”`
-    case 'category': return `Categoria: ${list(f.categories)}`
-    case 'account': return `Conta: ${list(f.accounts)}`
+    case 'description': return `${names.description} contém “${f.description.trim()}”`
+    case 'category': return `${names.category}: ${list(f.categories)}`
+    case 'account': return `${names.account}: ${list(f.accounts)}`
     case 'value': {
       const parts = []
       if (f.direction !== 'all') parts.push(f.direction === 'in' ? 'entradas' : 'saídas')
@@ -134,7 +139,7 @@ function chipText(key, f) {
 }
 
 /** Filtros ativos como etiquetas removíveis, com "Limpar filtros". */
-export function FilterChips({ filters, set, shown, total }) {
+export function FilterChips({ filters, set, shown, total, names = NAMES }) {
   const active = Object.keys(isActive).filter((k) => isActive[k](filters))
   if (!active.length) return null
   return (
@@ -142,9 +147,9 @@ export function FilterChips({ filters, set, shown, total }) {
       <span className="text-muted-foreground">Mostrando {shown} de {total}:</span>
       {active.map((k) => (
         <Badge key={k} variant="secondary" className="gap-1 pr-1 font-normal">
-          {chipText(k, filters)}
+          {chipText(k, filters, names)}
           <button type="button" className="rounded-sm p-0.5 hover:bg-background" onClick={() => set(CLEAR[k])}
-            aria-label={`Remover filtro: ${chipText(k, filters)}`}>
+            aria-label={`Remover filtro: ${chipText(k, filters, names)}`}>
             <X className="size-3" />
           </button>
         </Badge>

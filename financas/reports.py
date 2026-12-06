@@ -173,44 +173,109 @@ INVESTMENT_TYPES = {"FIXED_INCOME": "Renda fixa", "EQUITY": "Renda variável", "
                     "SECURITY": "Previdência", "ETF": "ETF", "COE": "COE"}
 
 
+# Subtipo do investimento. A Pluggy cadastra fundos de infraestrutura (FI-Infra, como o
+# BDIF11) como fundo imobiliário; o emissor entrega: tem "INFRA" no nome
+_SUBTYPE_SQL = ("CASE WHEN v.subtype = 'REAL_ESTATE_FUND'"
+                " AND upper(json_extract(v.raw, '$.issuer')) LIKE '%INFRA%'"
+                " THEN 'INFRASTRUCTURE_FUND' ELSE v.subtype END")
+
+
 def net_worth(conn: sqlite3.Connection, profile: str) -> dict:
     """Patrimônio atual: investimentos + saldo das contas bancárias, e a composição.
 
     É o patrimônio financeiro do que está conectado: bens (imóvel, carro) e dívidas
     de empréstimo e financiamento não entram, nem a fatura dos cartões (gasto ainda a
     pagar). `items`: cada aplicação (as de mesmo nome na mesma conexão somadas, como
-    os vários CDBs de um cofrinho) e cada conta, do maior para o menor saldo; ficam de
-    fora os zerados. `applied`: o valor aplicado, quando a Pluggy informa.
+    os vários CDBs de um cofrinho) e as contas correntes numa linha só (os bancos em
+    `institution`), do maior para o menor saldo. Ficam de fora da lista as aplicações
+    de menos de R$ 1 (CDBs de centavos), mas os totais contam tudo. `applied`: o valor
+    aplicado, quando a Pluggy informa.
     """
     # Nome do banco de cada conexão: a conta corrente dela (o conector é "MeuPluggy")
     bank = {r["item_id"]: r["name"] for r in conn.execute(
         """SELECT a.item_id, MIN(a.name) AS name FROM accounts a JOIN items i ON i.id = a.item_id
            WHERE i.profile = ? AND a.type = 'BANK' GROUP BY a.item_id""", (profile,))}
-    items = []
+    items, invested = [], 0.0
     for r in conn.execute(
-        """SELECT v.item_id, v.name, v.type, v.subtype, SUM(v.balance) AS balance,
+        f"""SELECT v.item_id, v.name, v.type, {_SUBTYPE_SQL} AS subtype, SUM(v.balance) AS balance,
                   -- só os que ainda têm saldo: os resgatados não contam no aplicado nem no vencimento
                   SUM(CASE WHEN v.balance > 0 THEN json_extract(v.raw, '$.amountOriginal') END) AS applied,
                   MIN(CASE WHEN v.balance > 0 THEN json_extract(v.raw, '$.dueDate') END) AS due_date
            FROM investments v JOIN items i ON i.id = v.item_id
-           WHERE i.profile = ? GROUP BY v.item_id, v.name, v.type, v.subtype""",
+           WHERE i.profile = ? GROUP BY 1, 2, 3, 4""",
         (profile,),
     ):
-        if round(r["balance"] or 0, 2) > 0:
-            items.append({"kind": "investment", "name": r["name"], "type": INVESTMENT_TYPES.get(r["type"], r["type"]),
+        invested += r["balance"] or 0
+        if (r["balance"] or 0) >= 1:
+            items.append({"kind": "investment", "key": _investment_key(r), "name": r["name"],
+                          "type": INVESTMENT_TYPES.get(r["type"], r["type"]),
                           "subtype": r["subtype"], "institution": bank.get(r["item_id"]),
                           "balance": round(r["balance"], 2),
                           "applied": round(r["applied"], 2) if r["applied"] else None,
                           "due_date": (r["due_date"] or "")[:10] or None})
-    for a in accounts(conn, profile):
-        if a["type"] == "BANK" and round(a["balance"] or 0, 2) != 0:
-            items.append({"kind": "account", "name": a["name"], "type": "Conta", "subtype": a["subtype"],
-                          "institution": None, "balance": round(a["balance"], 2), "applied": None, "due_date": None})
+    banks = [a for a in accounts(conn, profile) if a["type"] == "BANK" and round(a["balance"] or 0, 2) != 0]
+    in_accounts = sum(a["balance"] for a in banks)
+    if banks:
+        banks.sort(key=lambda a: -a["balance"])
+        items.append({"kind": "account", "key": None, "name": "Contas correntes", "type": "Conta", "subtype": None,
+                      "institution": ", ".join(a["name"] for a in banks), "balance": round(in_accounts, 2),
+                      "applied": None, "due_date": None})
     items.sort(key=lambda x: -x["balance"])
-    invested = sum(x["balance"] for x in items if x["kind"] == "investment")
-    in_accounts = sum(x["balance"] for x in items if x["kind"] == "account")
     return {"investments": round(invested, 2), "accounts": round(in_accounts, 2),
             "total": round(invested + in_accounts, 2), "items": items}
+
+
+def _investment_key(r) -> str:
+    """Identifica uma linha da composição: as aplicações de mesmo nome na mesma conexão."""
+    return "|".join(str(r[k] or "") for k in ("item_id", "name", "type", "subtype"))
+
+
+# Tipos de movimentação da Pluggy
+MOVEMENT_TYPES = {"BUY": "Aplicação", "SELL": "Resgate", "INTEREST": "Rendimento", "TAX": "Imposto",
+                  "TRANSFER": "Transferência", "AMORTIZATION": "Amortização"}
+
+
+def investment_movements(conn: sqlite3.Connection, profile: str, since: str, until: str) -> list[dict]:
+    """Movimentações dos investimentos entre os meses `since` e `until` (AAAA-MM), da
+    mais nova para a mais antiga. `key` liga cada uma à linha da composição (net_worth).
+    `amount`: o líquido, o que entrou ou saiu da conta (o bruto quando falta); `flow`:
+    o mesmo com o sinal da conta, como nas transações (aplicação e imposto saem, −;
+    resgate, rendimento e amortização entram, +).
+    Rendimento de fundo imobiliário vem da Pluggy como venda com a descrição
+    "Rendimento"; aqui vira Rendimento. Ficam de fora as de menos de R$ 1 (o Nubank
+    abre e resgata CDBs de R$ 0,01 aos montes), que só poluiriam a lista."""
+    bank = {r["item_id"]: r["name"] for r in conn.execute(
+        """SELECT a.item_id, MIN(a.name) AS name FROM accounts a JOIN items i ON i.id = a.item_id
+           WHERE i.profile = ? AND a.type = 'BANK' GROUP BY a.item_id""", (profile,))}
+    rows = conn.execute(
+        f"""SELECT m.id, m.date, m.type, m.description, m.quantity, m.value, m.amount, m.net_amount,
+                  json_extract(m.raw, '$.movementType') AS movement_type,
+                  v.item_id, v.name, v.type AS inv_type, {_SUBTYPE_SQL} AS subtype
+           FROM investment_transactions m
+           JOIN investments v ON v.id = m.investment_id
+           JOIN items i ON i.id = v.item_id
+           WHERE i.profile = ? AND substr(m.date, 1, 7) BETWEEN ? AND ?
+           ORDER BY m.date DESC, m.id""",
+        (profile, since, until),
+    ).fetchall()
+    result = []
+    for r in rows:
+        kind = r["type"]
+        if kind == "SELL" and "rendimento" in (r["description"] or "").lower():
+            kind = "INTEREST"
+        amount = r["net_amount"] if r["net_amount"] is not None else r["amount"]
+        if abs(amount or 0) < 1:
+            continue
+        # entra na aplicação (sai da conta): compra, imposto, transferência de entrada
+        out = kind in ("BUY", "TAX") or (kind == "TRANSFER" and r["movement_type"] == "CREDIT")
+        result.append({
+            "id": r["id"], "date": r["date"], "key": _investment_key({**dict(r), "type": r["inv_type"]}),
+            "name": r["name"], "subtype": r["subtype"], "institution": bank.get(r["item_id"]),
+            "type": kind, "label": MOVEMENT_TYPES.get(kind, kind or "—"),
+            "quantity": r["quantity"], "price": r["value"], "amount": round(amount or 0, 2),
+            "flow": round(-amount if out else amount, 2),
+        })
+    return result
 
 
 def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12,
@@ -255,7 +320,8 @@ def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12,
         _net_worth_by_month(conn, profile, series, by_month, net_worth_now)
     extraordinary = _transaction_rows(
         conn, profile, f"{_IS_EXTRAORDINARY} AND substr(t.date, 1, 7) BETWEEN ? AND ?", (keys[0], keys[-1]))
-    return {"series": series, "extraordinary": extraordinary}
+    return {"series": series, "extraordinary": extraordinary,
+            "movements": investment_movements(conn, profile, keys[0], keys[-1])}
 
 
 def _net_worth_by_month(conn: sqlite3.Connection, profile: str, series: list[dict], by_month: dict,

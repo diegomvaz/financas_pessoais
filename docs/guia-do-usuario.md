@@ -92,13 +92,13 @@ A página **Patrimônio** mostra os últimos 12 meses (até o mês atual) de out
 | Item | O que mostra |
 |---|---|
 | Patrimônio hoje | investimentos + saldo das contas, agora. Só o que está conectado: bens (imóvel, carro), dívidas de empréstimo ou financiamento e as faturas dos cartões (gastos ainda a pagar) não entram |
-| Composição do patrimônio | cada aplicação e conta, com o saldo, a % do total e, quando o banco informa, o valor aplicado, o rendimento e o vencimento |
+| Composição do patrimônio | cada aplicação e, numa linha só, as contas correntes, com o saldo, a % do total e, quando o banco informa, o valor aplicado, o rendimento e o vencimento. Aplicações de menos de R$ 1 não aparecem na lista, mas contam no total. Clique numa aplicação para ver as movimentações dela na tabela de baixo; clique de novo para ver todas |
 | Economizado | receitas − despesas da visão mensal no período (com as receitas do mês, não a média) |
 | Extraordinário | saldo das transações marcadas como extraordinárias no período (saídas − entradas) |
 | Resultado do ano | economizado + extraordinário (+ entrou, − saiu): quanto o patrimônio mudou no período, sem contar a valorização dos investimentos |
 | Para onde foi o dinheiro | mês a mês: em barras, o economizado (negativo quando gastou mais do que entrou) e o extraordinário (+ entrou, − saiu); em linha, o patrimônio no fim do mês (ponto cheio = real, ponto vazado = estimado). Os valores maiores e o patrimônio de hoje vêm escritos no gráfico. Passe o mouse para ver também o investido e a sobra em conta (economizado − investido − saídas extraordinárias). Em "Tabela", tudo isso com receitas e despesas |
 | Extraordinários por categoria | ao lado da composição: o saldo das extraordinárias de cada categoria no período (+ entrou, − saiu). Clique numa categoria para filtrar a lista abaixo; clique de novo para tirar o filtro |
-| Transações extraordinárias | a mesma lista de transações do Painel (busca, ordenação, filtros, detalhes e troca de categoria), com as extraordinárias do período e a data com o ano. Desligar "Extraordinário" nos detalhes devolve a transação à visão mensal |
+| Tabela de baixo | duas abas. **Extraordinárias**: a mesma lista de transações do Painel (busca, ordenação, filtros, detalhes e troca de categoria), com as extraordinárias do período e a data com o ano; desligar "Extraordinário" nos detalhes devolve a transação à visão mensal. **Investimentos**: as movimentações das aplicações no período (aplicação, resgate, rendimento, imposto), com a instituição, quantidade × preço da cota e o valor líquido com o sinal da conta (aplicação saiu, −; resgate e rendimento entraram, +). Tem a mesma busca, ordenação e filtros por coluna da lista de transações (veja abaixo); "entradas" no filtro de valor são resgates e rendimentos. Movimentações de menos de R$ 1 ficam de fora |
 
 **Patrimônio de cada mês.** A Pluggy só informa o saldo de agora, então o app guarda
 uma foto do patrimônio a cada sincronização. Num mês com foto, o gráfico mostra o
@@ -117,8 +117,9 @@ os vizinhos do mês atual ficam guardados, então abrem na hora.
 ### Lista de transações
 
 - **Buscar**: o campo no topo procura na descrição, na categoria e na conta.
-- **Ordenar**: clique no cabeçalho de uma coluna; clique de novo para inverter e
-  uma terceira vez para voltar à ordem por data. Com
+- **Ordenar**: a lista começa por data, da mais antiga para a mais recente. Clique
+  no cabeçalho de uma coluna; clique de novo para inverter e uma terceira vez para
+  voltar à ordem por data. Com
   **Ctrl** (⌘ no Mac) pressionado, a coluna entra como critério seguinte, para
   ordenar por mais de uma. "Voltar à ordem por data" desfaz. No celular, use o
   botão de ordenar (setas) ao lado de **Filtros**: fora da ordem por data, a lista

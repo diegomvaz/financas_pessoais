@@ -68,7 +68,24 @@ class FakePluggy:
         return [{"id": f"inv-{item_id}-1", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB",
                  "balance": 2500.0, "status": "ACTIVE"},
                 {"id": f"inv-{item_id}-2", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB resgatado",
-                 "balance": 0, "status": "TOTAL_WITHDRAWAL"}]
+                 "balance": 0, "status": "TOTAL_WITHDRAWAL"}] + (
+               # só na demo: CDB de centavos, fora da lista da composição
+               [{"id": f"inv-{item_id}-3", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB de centavos",
+                 "balance": 0.08, "status": "ACTIVE"}] if item_id == DEMO_ITEM else [])
+
+    calls_investment_transactions: list = []
+
+    def get_investment_transactions(self, investment_id):
+        FakePluggy.calls_investment_transactions.append(investment_id)
+        def mv(n, type_, net, description=None, date="2026-11-12T00:00:00.000Z"):
+            return {"id": f"{investment_id}-m{n}", "date": date, "type": type_, "description": description,
+                    "quantity": 10, "value": 100.0, "amount": net + 5, "netAmount": net}
+        if investment_id.endswith("-1"):
+            return [mv(1, "BUY", 1500.0), mv(2, "SELL", 40.0, "Rendimento", "2026-11-20T00:00:00.000Z"),
+                    mv(3, "BUY", 0.01)]  # centavos: fica de fora
+        if investment_id.endswith("-2"):
+            return [mv(1, "SELL", 300.0, date="2026-10-05T00:00:00.000Z")]
+        return []
 
     def get_transactions(self, account_id, date_from=None, date_to=None):
         def tx(n, amount, type_, category):
@@ -243,6 +260,49 @@ def test_sync_saves_net_worth_snapshot_and_wealth_uses_it(client):
         conn.close()
 
 
+def test_wealth_brings_investment_movements_linked_to_composition(client):
+    w = get(client, "/api/wealth?month=2026-11", "pessoal").json
+    cdb = next(x for x in w["netWorth"]["items"] if x["name"] == "CDB")
+    moves = w["movements"]
+    # da mais nova para a mais antiga; rendimento que vem como venda vira Rendimento; valor líquido
+    assert [(m["name"], m["label"], m["amount"], m["flow"]) for m in moves] == [
+        ("CDB", "Rendimento", 40.0, 40.0), ("CDB", "Aplicação", 1500.0, -1500.0),
+        ("CDB resgatado", "Resgate", 300.0, 300.0)]  # flow: o sinal da conta
+    assert {m["key"] for m in moves if m["name"] == "CDB"} == {cdb["key"]}
+    assert moves[0]["institution"] == "Conta"
+    assert get(client, "/api/wealth?month=2026-11", "demo").json["movements"][0]["id"].startswith(f"inv-{DEMO_ITEM}")
+
+
+def test_net_worth_hides_investments_under_one_real_but_counts_them(client):
+    net = get(client, "/api/wealth?month=2026-11", "demo").json["netWorth"]
+    assert net["investments"] == 2500.08
+    assert [x["name"] for x in net["items"] if x["kind"] == "investment"] == ["CDB"]
+
+
+def test_infrastructure_fund_listed_as_real_estate_is_reclassified(client):
+    # A Pluggy manda fundo de infraestrutura (ex.: BDIF11) como REAL_ESTATE_FUND; o
+    # emissor diz que é de infraestrutura
+    conn = db.connect()
+    inv = f"inv-{DEMO_ITEM}-1"
+    old = conn.execute("SELECT subtype, raw FROM investments WHERE id = ?", (inv,)).fetchone()
+    try:
+        conn.execute("UPDATE investments SET subtype = 'REAL_ESTATE_FUND', raw = json_set(raw, '$.issuer', ?)"
+                     " WHERE id = ?", ("Fundo Dívida Infra FIC", inv))
+        wealth = get(client, "/api/wealth?month=2026-11", "demo").json
+        subtypes = {x["name"]: x["subtype"] for x in wealth["netWorth"]["items"] if x["kind"] == "investment"}
+        assert subtypes == {"CDB": "INFRASTRUCTURE_FUND"}
+    finally:
+        conn.execute("UPDATE investments SET subtype = ?, raw = ? WHERE id = ?", (old["subtype"], old["raw"], inv))
+        conn.close()
+
+
+def test_sync_skips_movements_of_withdrawn_investments_already_saved(client):
+    FakePluggy.calls_investment_transactions.clear()
+    assert post(client, "/api/sync", "pessoal").status_code == 200
+    # o resgatado já tem movimentações gravadas: só o ativo é consultado
+    assert FakePluggy.calls_investment_transactions == [f"inv-{PERSONAL_ITEM}-1"]
+
+
 def test_bank_update_flow(client):
     started = post(client, "/api/bank-update", "pessoal").json["results"]
     assert [(r["item"], r["status"]) for r in started] == [(PERSONAL_ITEM, "UPDATING")]
@@ -325,7 +385,7 @@ def test_extraordinary_leaves_monthly_view_and_goes_to_wealth(client):
         net = w["netWorth"]
         assert (net["investments"], net["accounts"], net["total"]) == (2500.0, 1000.0, 3500.0)
         assert [(x["kind"], x["name"], x["balance"]) for x in net["items"]] == [
-            ("investment", "CDB", 2500.0), ("account", "Conta", 1000.0)]
+            ("investment", "CDB", 2500.0), ("account", "Contas correntes", 1000.0)]
         assert net["items"][0]["type"] == "Renda fixa" and net["items"][0]["institution"] == "Conta"
         assert [(t["id"], t["category"]) for t in w["extraordinary"]] == [(tx_id, "Groceries")]
     finally:

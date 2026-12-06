@@ -77,14 +77,15 @@ items 1───n accounts 1───n transactions
 | `accounts` | contas do item: tipo (`BANK`, `CREDIT`...), nome, saldo |
 | `transactions` | data, descrição, valor, categoria, status e o JSON completo da Pluggy (`raw`) |
 | `investments` | investimentos do item (`GET /investments`): tipo, nome, saldo, status e o `raw`; trocados por inteiro a cada sync |
+| `investment_transactions` | movimentações de cada investimento (`GET /investments/{id}/transactions`): tipo (`BUY`, `SELL`, `INTEREST`...), data, quantidade, preço, valor bruto e líquido e o `raw`. Trocadas por investimento a cada sync; as de investimentos já resgatados (`TOTAL_WITHDRAWAL`) que já estão gravadas não são consultadas de novo |
 | `snapshots` | foto do patrimônio de cada perfil por dia (data de Brasília): investimentos, contas, total e a composição em JSON. Gravada ao fim de cada sync de item (a última do dia vale). A Pluggy só dá o saldo de agora, então este é o único histórico: **não volta** se o banco for apagado |
 
 - Cada item pertence a um só perfil. Um Item ID que já está em outro perfil é recusado (409).
 - As exclusões são em cascata: remover um item apaga suas contas e transações.
-- A versão do schema fica em `PRAGMA user_version` (atual: 9). As migrações
-  2 → 3 → … → 9 só adicionam o que falta: as colunas `transfer_pair`, `user_category`
+- A versão do schema fica em `PRAGMA user_version` (atual: 10). As migrações
+  2 → 3 → … → 10 só adicionam o que falta: as colunas `transfer_pair`, `user_category`
   e `card_number` (final do cartão, preenchido a partir do `raw` na migração), a
-  tabela `category_rules`, a coluna `category_rules.kind` e as tabelas `investments`, `extraordinary` e `snapshots` (a 7 também
+  tabela `category_rules`, a coluna `category_rules.kind` e as tabelas `investments`, `extraordinary`, `snapshots` e `investment_transactions` (a 7 também
   converte a antiga categoria Extraordinário em marcação; a 9 recalcula a data das
   parcelas, ver Sincronização). Bancos mais antigos são recriados, porque
   os dados são só um cache da Pluggy e voltam no próximo sync.
@@ -232,12 +233,20 @@ pendente cancelada) continua no banco local.
   mês: o de hoje (`netWorth.total`) no mês atual, a última foto do mês (`snapshots`)
   quando há, e senão estimado a partir do mês seguinte, menos o que mudou nele
   (result − extraordinary), sem valorização dos investimentos (`net_worth_estimated`).
-  Meses depois do atual não entram (só teriam parcelas futuras do cartão). Traz também as transações
+  Meses depois do atual não entram (só teriam parcelas futuras do cartão).
+  `movements` (`reports.investment_movements`): as movimentações dos investimentos no
+  período, com `key` igual à da linha da composição (`netWorth.items[].key`: conexão,
+  nome, tipo e subtipo), o tipo traduzido em `label`, `amount` líquido e `flow`, o
+  mesmo com o sinal da conta (aplicação e imposto negativos). Venda com a
+  descrição "Rendimento" (como a Pluggy manda o rendimento de fundo imobiliário) vira
+  `INTEREST`; as de menos de R$ 1 ficam de fora. Traz também as transações
   extraordinárias do período (com a categoria de cada uma) e `netWorth`
   (`reports.net_worth`): o patrimônio de agora, investimentos + contas `BANK`, com a
   composição em `items` (cada aplicação, as de mesmo nome na mesma conexão somadas,
-  e cada conta; saldo, valor aplicado e vencimento quando a Pluggy informa; sem os
-  zerados). A fatura dos cartões não entra (é gasto ainda a pagar), nem bens e dívidas
+  e as contas correntes numa linha só, com os bancos em `institution`; saldo, valor
+  aplicado e vencimento quando a Pluggy informa; aplicações de menos de R$ 1 ficam
+  fora da lista, mas entram nos totais; fundo que a Pluggy manda como imobiliário
+  e cujo emissor tem "INFRA" no nome sai como `INFRASTRUCTURE_FUND`). A fatura dos cartões não entra (é gasto ainda a pagar), nem bens e dívidas
   de empréstimo. A sobra é aproximada: compras no cartão
   contam no mês da compra, e a conta paga a fatura depois.
 - **Pagamento de fatura não é despesa**: a categoria `Credit card payment` fica

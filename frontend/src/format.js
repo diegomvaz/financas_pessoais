@@ -136,3 +136,12 @@ const CATEGORY_PT = {
   'Proceeds interests and dividends': 'Rendimentos e dividendos',
 }
 export const categoryPt = (c) => (c ? CATEGORY_PT[c] ?? c : 'Sem categoria')
+
+// Subtipos da Pluggy (investimentos e contas), para as linhas de detalhe
+const SUBTYPE = {
+  TREASURY: 'Tesouro Direto', CDB: 'CDB', LCI: 'LCI', LCA: 'LCA', LC: 'LC', CRI: 'CRI', CRA: 'CRA',
+  DEBENTURE: 'Debênture', REAL_ESTATE_FUND: 'Fundo imobiliário', INFRASTRUCTURE_FUND: 'Fundo de infraestrutura', STOCK: 'Ações', BDR: 'BDR', ETF: 'ETF',
+  INVESTMENT_FUND: 'Fundo de investimento', RETIREMENT: 'Previdência', PGBL: 'PGBL', VGBL: 'VGBL',
+  CHECKING_ACCOUNT: 'Conta corrente', SAVINGS_ACCOUNT: 'Poupança',
+}
+export const investmentSubtype = (subtype) => (subtype ? SUBTYPE[subtype] ?? subtype : null)

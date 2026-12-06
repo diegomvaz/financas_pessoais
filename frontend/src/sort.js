@@ -1,6 +1,8 @@
 // Ordenação por várias colunas (tabela de transações).
 // `columns`: { chave: { first: 'asc' | 'desc', compare(a, b) } }
-export const DEFAULT_SORT = [{ key: 'date', dir: 'desc' }]
+// Padrão: por data, da mais antiga para a mais recente
+export const DEFAULT_SORT = [{ key: 'date', dir: 'asc' }]
+export const isDefault = (sort) => sort.length === 1 && sort[0].key === DEFAULT_SORT[0].key && sort[0].dir === DEFAULT_SORT[0].dir
 const opposite = (dir) => (dir === 'asc' ? 'desc' : 'asc')
 
 /**

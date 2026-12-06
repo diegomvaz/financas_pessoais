@@ -55,6 +55,18 @@ class PluggyClient:
                 return results
             page += 1
 
+    def get_investment_transactions(self, investment_id: str) -> list[dict]:
+        """Movimentações de um investimento (GET /investments/{id}/transactions, paginado)."""
+        results: list[dict] = []
+        page = 1
+        while True:
+            data = self._get(f"{BASE_URL}/investments/{investment_id}/transactions",
+                             {"pageSize": 500, "page": page})
+            results.extend(data.get("results", []))
+            if page >= (data.get("totalPages") or 1):
+                return results
+            page += 1
+
     def get_transactions(
         self, account_id: str, date_from: str | None = None, date_to: str | None = None
     ) -> list[dict]:
