@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { categoryPt, dateShort, dayHeader, money } from '../format'
+import { DEFAULT_SORT, nextSort, sortRows } from '../sort'
 
 // Transações fora dos totais de receita e despesa (campo `kind` da API)
 const OUTSIDE = {
@@ -38,9 +39,48 @@ function Tags({ t }) {
   )
 }
 
+// Colunas ordenáveis da tabela. `first`: sentido do primeiro clique.
+const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true })
+const COLUMNS = [
+  { key: 'date', label: 'Data', first: 'desc', className: 'w-24', compare: (a, b) => a.date.localeCompare(b.date) },
+  { key: 'description', label: 'Descrição', first: 'asc', compare: (a, b) => collator.compare(a.description ?? '', b.description ?? '') },
+  { key: 'category', label: 'Categoria', first: 'asc',
+    compare: (a, b) => collator.compare(categoryPt(a.category) ?? '', categoryPt(b.category) ?? '') },
+  { key: 'account', label: 'Conta', first: 'asc', compare: (a, b) => collator.compare(a.account_name ?? '', b.account_name ?? '') },
+  { key: 'value', label: 'Valor', first: 'desc', align: 'right', compare: (a, b) => a.flow - b.flow },
+]
+const BY_KEY = Object.fromEntries(COLUMNS.map((c) => [c.key, c]))
+function SortHeader({ column, sort, onSort }) {
+  const i = sort.findIndex((s) => s.key === column.key)
+  const active = i >= 0 ? sort[i] : null
+  const Icon = active ? (active.dir === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown
+  return (
+    <TableHead
+      className={cn(column.className, column.align === 'right' && 'text-right')}
+      aria-sort={active && i === 0 ? (active.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+    >
+      <button
+        type="button"
+        onClick={(e) => onSort(column.key, e.ctrlKey || e.metaKey)}
+        title="Clique para ordenar · Ctrl+clique para ordenar por mais de uma coluna"
+        className={cn('group/sort -mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 hover:text-foreground',
+          'focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
+          column.align === 'right' && 'flex-row-reverse', active ? 'text-foreground' : 'text-muted-foreground')}
+      >
+        {column.label}
+        <Icon className={cn('size-3.5', !active && 'opacity-0 group-hover/sort:opacity-60')} aria-hidden="true" />
+        {active && sort.length > 1 && (
+          <span className="text-[10px] leading-none text-muted-foreground tabular" aria-label={`prioridade ${i + 1}`}>{i + 1}</span>
+        )}
+      </button>
+    </TableHead>
+  )
+}
+
 // Transações do mês: tabela em telas largas, lista agrupada por dia no celular.
 export default function TransactionList({ transactions }) {
   const [query, setQuery] = useState('')
+  const [sort, setSort] = useState(DEFAULT_SORT)
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -48,6 +88,9 @@ export default function TransactionList({ transactions }) {
     return transactions.filter((t) =>
       [t.description, categoryPt(t.category), t.account_name].some((s) => s?.toLowerCase().includes(q)))
   }, [transactions, query])
+
+  const sorted = useMemo(() => sortRows(filtered, sort, BY_KEY), [filtered, sort])
+  const isDefaultSort = sort.length === 1 && sort[0].key === 'date' && sort[0].dir === 'desc'
 
   const byDay = useMemo(() => {
     const groups = new Map()
@@ -106,18 +149,26 @@ export default function TransactionList({ transactions }) {
       {/* Telas largas: tabela */}
       {filtered.length > 0 && (
         <div className="hidden md:block">
+          {!isDefaultSort && (
+            <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                Ordenado por {sort.map((x) => `${BY_KEY[x.key].label.toLowerCase()} (${x.dir === 'asc' ? 'crescente' : 'decrescente'})`).join(', depois ')}
+              </span>
+              <button type="button" className="underline-offset-2 hover:text-foreground hover:underline" onClick={() => setSort(DEFAULT_SORT)}>
+                Voltar à ordem por data
+              </button>
+            </div>
+          )}
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-24">Data</TableHead>
-                <TableHead>Descrição</TableHead>
-                <TableHead>Categoria</TableHead>
-                <TableHead>Conta</TableHead>
-                <TableHead className="text-right">Valor</TableHead>
+                {COLUMNS.map((c) => (
+                  <SortHeader key={c.key} column={c} sort={sort} onSort={(key, multi) => setSort((s) => nextSort(s, key, multi, BY_KEY))} />
+                ))}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((t) => (
+              {sorted.map((t) => (
                 <TableRow key={t.id} className={cn((t.kind === 'internal' || t.kind === 'transfer') && 'text-muted-foreground')}>
                   <TableCell className="tabular text-muted-foreground">{dateShort(t.date).slice(0, 5)}</TableCell>
                   <TableCell className="max-w-72">
