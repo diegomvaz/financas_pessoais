@@ -423,6 +423,14 @@ def test_categories_only_with_transactions(client):
     assert "Viagem" not in cats()  # sem transação, sai da lista
 
 
+def test_categories_by_direction(client):
+    c = get(client, "/api/categories", "pessoal").json
+    assert "Salary" in c["income"] and "Salary" not in c["expense"]
+    assert "Video streaming" in c["expense"] and "Video streaming" not in c["income"]
+    # Mercado tem compras e um estorno no cartão: aparece nos dois sentidos
+    assert "Groceries" in c["income"] and "Groceries" in c["expense"]
+
+
 def test_change_category_checks_profile_and_demo(client):
     other = f"acc-{DEMO_ITEM}-2"
     assert put(client, f"/api/transactions/{other}/category", "pessoal", {"category": "X"}).status_code == 404

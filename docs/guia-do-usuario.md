@@ -129,14 +129,15 @@ os vizinhos do mês atual ficam guardados, então abrem na hora.
   filtros ficam no botão **Filtros**. Os filtros ativos aparecem como etiquetas acima
   da lista.
 - **Ocultar transferências entre suas contas, faturas, investimentos e extraordinários**:
-  o interruptor tira da lista tudo o que fica fora dos totais do mês. A escolha fica
-  salva no navegador.
+  o interruptor tira da lista tudo o que fica fora dos totais do mês. Vem ligado; se
+  desligar, a escolha fica salva no navegador.
 - **Conta e cartão**: compras no cartão mostram o final do cartão usado (ex.: "•• 1234"),
   o que separa os cartões virtuais.
 - **Parcelas**: cada parcela aparece no mês dela. O Itaú informa as parcelas já
   cobradas com a data da compra, e o app as reposiciona (compra + parcela − 1 meses).
   Parcelas antecipadas ficam no mês em que a antecipação foi cobrada.
-- **Detalhes**: clique numa transação (fora da categoria) para abrir os detalhes. Aparece
+- **Detalhes**: clique numa transação (fora da categoria) para abrir os detalhes (no
+  celular, o botão voltar fecha os detalhes). Aparece
   o que o banco informou: horário, quem pagou e quem recebeu um PIX, TED ou boleto (nome,
   CPF/CNPJ, banco, agência e conta), o estabelecimento (razão social, CNPJ, atividade),
   no cartão a parcela, a fatura e o tipo de estabelecimento (numa compra parcelada, também
@@ -146,7 +147,9 @@ os vizinhos do mês atual ficam guardados, então abrem na hora.
   completo da Pluggy.
 
 **Trocando a categoria de uma transação.** Na lista de transações, clique na
-categoria e escolha outra, ou digite um nome novo e clique em **Criar**. A troca vale
+categoria e escolha outra, ou digite um nome novo e clique em **Criar**. A lista mostra
+só as categorias que já têm transações no mesmo sentido: entradas para uma entrada,
+saídas para uma saída. No celular, o teclado só aparece se você tocar na busca. A troca vale
 só para aquela transação, vence as regras e a categoria da Pluggy, e é marcada com um
 ponto ao lado do nome. Os totais mudam junto: escolher "Investimentos", por exemplo,
 tira a transação das despesas. Para desfazer, clique de novo e escolha **Voltar à

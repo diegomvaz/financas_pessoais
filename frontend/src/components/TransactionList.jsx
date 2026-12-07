@@ -92,7 +92,7 @@ const isMovement = (t) => Boolean(t.kind)
 const HIDE_KEY = 'financas.hideTransfers'
 function useHideTransfers() {
   const [hide, setHide] = useState(() => {
-    try { return localStorage.getItem(HIDE_KEY) === '1' } catch { return false }
+    try { return localStorage.getItem(HIDE_KEY) !== '0' } catch { return true }  // padrão: ocultar
   })
   const change = (value) => {
     setHide(value)
@@ -103,14 +103,13 @@ function useHideTransfers() {
 
 // Transações do mês: tabela em telas largas, lista agrupada por dia no celular.
 // memo: só re-renderiza quando as transações (ou categorias) mudam, não a cada clique no painel
-const NO_CATEGORIES = []
 // Os filtros ficam no painel (`filters`/`onFiltersChange`), que os muda também ao
 // clicar numa barra de "Despesas por categoria"
 // `outsideToggle`: interruptor de ocultar o que fica fora dos totais, e essas linhas
 // esmaecidas (a visão mensal). Desligado numa lista só de extraordinários (Patrimônio).
 // `withYear`: a data com o ano (lista de vários meses).
 const dayText = (date, withYear) => (withYear ? `${dateShort(date).slice(0, 6)}${date.slice(2, 4)}` : dateShort(date).slice(0, 5))
-export default memo(function TransactionList({ transactions, categories = NO_CATEGORIES, onChanged, editable = false,
+export default memo(function TransactionList({ transactions, categories, onChanged, editable = false,
   filters, onFiltersChange, outsideToggle = true, withYear = false }) {
   // Só o layout da tela atual é montado (tabela ou lista do celular): centenas de
   // linhas em dobro deixavam a troca de mês lenta

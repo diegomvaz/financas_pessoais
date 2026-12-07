@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { api } from '../api'
+import { useBackToClose } from '../back'
 import { categoryPt, dateTime, dateWithWeekday, money } from '../format'
 import {
   bankLabel, billMonth, cardPaymentTypeLabel, dateWithTime, feeLabel, formatCnpj, mccLabel, operationLabel,
@@ -21,6 +22,7 @@ import CategoryPicker from './CategoryPicker'
 export default function TransactionDetail({ t, onClose, categories, onChanged, editable }) {
   const [detail, setDetail] = useState(null)
   const [error, setError] = useState('')
+  const close = useBackToClose(onClose)  // voltar do celular fecha o modal
 
   const load = useCallback(() => {
     let live = true
@@ -36,7 +38,7 @@ export default function TransactionDetail({ t, onClose, categories, onChanged, e
   const moment = transactionMoment(raw, t.date)
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="break-words">{d.description}</DialogTitle>

@@ -24,7 +24,7 @@ export default function Dashboard({ profile, goToSettings }) {
   const [month, setMonth] = useState(null)
   const [data, setData] = useState(null)
   const [txs, setTxs] = useState([])
-  const [categories, setCategories] = useState([])
+  const [categories, setCategories] = useState(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [notice, setNotice] = useState(null)
@@ -86,7 +86,7 @@ export default function Dashboard({ profile, goToSettings }) {
   }, [month, reload, fetchMonth])
 
   useEffect(() => {
-    api.get('/api/categories').then((c) => setCategories(c.categories)).catch(() => {})
+    api.get('/api/categories').then(setCategories).catch(() => {})
   }, [reload])
 
   // Mês escolhido ainda carregando: o título já mostra o novo mês, o resto esmaece

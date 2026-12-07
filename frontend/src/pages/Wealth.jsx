@@ -28,7 +28,7 @@ export default function Wealth({ profile }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [table, setTable] = useState(false)
-  const [categories, setCategories] = useState([])
+  const [categories, setCategories] = useState(null)
   const [reload, setReload] = useState(0)
   const refresh = useCallback(() => setReload((n) => n + 1), [])
   const [filters, setFilters] = useState(EMPTY_FILTERS)
@@ -54,7 +54,7 @@ export default function Wealth({ profile }) {
 
   useEffect(() => {
     api.get('/api/wealth').then(setData).catch((e) => setError(e.message))
-    api.get('/api/categories').then((c) => setCategories(c.categories)).catch(() => {})
+    api.get('/api/categories').then(setCategories).catch(() => {})
   }, [reload])
 
   // Extraordinários por categoria, com sinal (o fluxo: + entrou, − saiu)

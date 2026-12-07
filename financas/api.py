@@ -292,7 +292,7 @@ def transaction_detail(tx_id):
 @app.get("/api/categories")
 @with_profile
 def list_categories():
-    return {"categories": reports.categories(get_db(), g.profile.id)}
+    return reports.categories(get_db(), g.profile.id)
 
 
 @app.put("/api/transactions/<tx_id>/category")

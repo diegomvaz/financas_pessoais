@@ -6,9 +6,12 @@ import { cn } from '@/lib/utils'
 import { api } from '../api'
 import { categoryPt } from '../format'
 
-// Opções: as categorias com transação no perfil (GET /api/categories), uma por rótulo
-// em português (ex.: Automotive e Gas stations = Carro). Outra categoria pode ser
-// criada digitando o nome.
+// Opções: as categorias com transação no perfil (GET /api/categories) no mesmo sentido
+// da transação (entrada ou saída), uma por rótulo em português (ex.: Automotive e Gas
+// stations = Carro). Outra categoria pode ser criada digitando o nome.
+const NONE = []
+const usedFor = (t, categories) => (t.flow > 0 ? categories?.income : categories?.expense) ?? NONE
+
 function buildOptions(used) {
   const byLabel = new Map()
   for (const value of used) {
@@ -29,8 +32,13 @@ const filter = (value, search, keywords = []) => {
 
 const itemClass = 'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none data-[selected=true]:bg-muted'
 
+// Toque (celular): a busca não recebe foco ao abrir, para o teclado só subir se você
+// tocar nela. Com mouse, o foco vai direto para a busca.
+const isTouch = () => window.matchMedia('(pointer: coarse)').matches
+
 /**
- * Categoria de uma transação, clicável para trocar. `categories`: as já usadas no perfil.
+ * Categoria de uma transação, clicável para trocar. `categories`: a resposta de
+ * GET /api/categories (as já usadas no perfil, por sentido).
  * `onChanged` recarrega o painel (a categoria pode mudar os totais).
  */
 export default function CategoryPicker({ t, categories, onChanged, editable, className, hint }) {
@@ -64,7 +72,7 @@ function CategoryMenu({ t, categories, onChanged, trigger }) {
   const [search, setSearch] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const options = useMemo(() => buildOptions(categories), [categories])
+  const options = useMemo(() => buildOptions(usedFor(t, categories)), [t, categories])
 
   const save = async (category) => {
     setSaving(true)
@@ -87,9 +95,9 @@ function CategoryMenu({ t, categories, onChanged, trigger }) {
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setSearch(''); setError('') } }}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent align="start" className="w-72 p-0">
+      <PopoverContent align="start" className="w-72 p-0" onOpenAutoFocus={(e) => isTouch() && e.preventDefault()}>
         <Command loop filter={filter} className={cn(saving && 'pointer-events-none opacity-60')}>
-          <Command.Input value={search} onValueChange={setSearch} autoFocus placeholder="Procurar ou criar categoria…"
+          <Command.Input value={search} onValueChange={setSearch} placeholder="Procurar ou criar categoria…"
             className="w-full border-b bg-transparent px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground" />
           <Command.List className="max-h-72 overflow-auto p-1">
             {t.category_source === 'manual' && !typed && (

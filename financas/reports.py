@@ -356,14 +356,21 @@ def _net_worth_by_month(conn: sqlite3.Connection, profile: str, series: list[dic
         s["net_worth_estimated"] = estimated
 
 
-def categories(conn: sqlite3.Connection, profile: str) -> list[str]:
+def categories(conn: sqlite3.Connection, profile: str) -> dict:
     """Categorias com ao menos uma transação no perfil (a efetiva: a sua regra ou a da
-    Pluggy), para escolher uma. As que não têm transação ficam de fora."""
+    Pluggy), para escolher uma. As que não têm transação ficam de fora. `income` e
+    `expense`: as que têm ao menos uma entrada ou uma saída (pelo `flow`), para a escolha
+    mostrar só as do mesmo sentido da transação."""
     rows = conn.execute(
-        f"""SELECT DISTINCT {CATEGORY_SQL} AS c {_USER_TX} AND {CATEGORY_SQL} IS NOT NULL ORDER BY c""",
+        f"""SELECT {CATEGORY_SQL} AS c, MAX({FLOW_SQL} > 0) AS has_in, MAX({FLOW_SQL} < 0) AS has_out
+            {_USER_TX} AND {CATEGORY_SQL} IS NOT NULL GROUP BY c ORDER BY c""",
         (profile,),
     ).fetchall()
-    return [r[0] for r in rows]
+    return {
+        "categories": [r["c"] for r in rows],
+        "income": [r["c"] for r in rows if r["has_in"]],
+        "expense": [r["c"] for r in rows if r["has_out"]],
+    }
 
 
 def transactions(conn: sqlite3.Connection, profile: str, month: str) -> list[dict]:

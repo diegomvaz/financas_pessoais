@@ -165,7 +165,7 @@ pendente cancelada) continua no banco local.
   `match` = id da transação; vence todas as outras), "descrição contém X →
   categoria Y" e "cartão final 1234 → categoria Y". O painel troca a categoria
   com `PUT /api/transactions/<id>/category` (`{"category": null}` volta à
-  automática) e lista as opções com `GET /api/categories` (só as categorias com ao menos uma transação; outra pode ser criada digitando o nome); a transação vem com
+  automática) e lista as opções com `GET /api/categories` (só as categorias com ao menos uma transação, em `income` as que têm entrada e em `expense` as que têm saída: a escolha mostra só as do sentido da transação; outra pode ser criada digitando o nome. No celular, a busca não recebe foco ao abrir, para o teclado não subir sozinho); a transação vem com
   `category_source` (`manual`, `rule` ou `pluggy`). A de
   cartão serve para cartões virtuais criados por tipo de gasto: o final vem em
   `creditCardMetadata.cardNumber` e fica em `transactions.card_number`. Ela vale
@@ -300,8 +300,9 @@ gerados pela CLI do shadcn; o lint os ignora). O tema claro/escuro usa o atribut
   aberto. Gráfico, categorias e lista são memorizados (`memo`) e só re-renderizam
   quando os dados mudam.
 - **Detalhes da transação** (`TransactionDetail.jsx`): clicar numa linha (ou na
-  descrição, pelo teclado) abre um modal que busca `GET /api/transactions/<id>`. A
-  resposta traz os campos da lista, o JSON completo da Pluggy (`raw`), a conexão, a
+  descrição, pelo teclado) abre um modal que busca `GET /api/transactions/<id>`. O
+  modal empilha uma entrada no histórico (`back.js`), então o botão voltar do celular
+  fecha o modal em vez de sair do app. A resposta traz os campos da lista, o JSON completo da Pluggy (`raw`), a conexão, a
   regra que deu a categoria (`rule`, de `rules.applied_rule`) e a outra ponta de uma
   transferência ou pagamento de fatura (`pair`). Numa compra parcelada, `installments`
   traz o valor total: a Pluggy não o manda, então é a soma das parcelas da mesma compra
