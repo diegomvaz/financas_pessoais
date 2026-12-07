@@ -120,7 +120,8 @@ export default function Wealth({ profile }) {
         <Stat icon={PiggyBank} iconClass="text-[var(--saved)]" label="Economizado" value={signed(saved)}
           valueClass={saved >= 0 ? 'text-positive' : 'text-negative'}
           note={avgIncome ? 'média de receitas − despesas da visão mensal' : 'receitas − despesas da visão mensal'} />
-        <Stat icon={Sparkles} iconClass="text-[var(--extraordinary)]" label="Extraordinário" value={money(Math.abs(extra))}
+        <Stat icon={Sparkles} iconClass="text-[var(--extraordinary)]" label="Extraordinário" value={signed(-extra)}
+          valueClass={extra > 0 ? 'text-negative' : 'text-positive'}  // extra = saídas − entradas
           note={extra >= 0 ? 'saídas − entradas extraordinárias' : 'entrou mais do que saiu'} />
         {/* extra = saídas − entradas; no resultado, o extraordinário entra com o sinal do
             gráfico (+ entrou, − saiu): o quanto o patrimônio mudou no período */}
