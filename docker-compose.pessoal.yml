@@ -9,8 +9,9 @@ services:
     build: ./tailscale
     restart: unless-stopped
     hostname: ${TS_HOSTNAME:-app}
+    # Sem chave de autenticação: o login do nó fica no volume tailscale-state. Se ele
+    # se perder, o log deste serviço mostra um link para entrar de novo (docs/deploy.md).
     environment:
-      TS_AUTHKEY: ${TS_AUTHKEY:-}  # só no primeiro login; depois o estado fica no volume
       TS_HOSTNAME: ${TS_HOSTNAME:-app}
       TS_EXTRA_ARGS: --advertise-tags=tag:financas
     volumes:

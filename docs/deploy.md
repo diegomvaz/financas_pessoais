@@ -102,9 +102,6 @@ Duas travas, uma independente da outra:
    A primeira regra mantém seus aparelhos se falando. A segunda libera só o HTTPS do
    app. Como nenhuma regra parte de `tag:financas`, o servidor não alcança os seus
    aparelhos.
-5. Em **Settings → Keys → Generate auth key**: chave **não reutilizável**,
-   **pré-aprovada**, com a tag `tag:financas` e validade curta (1 dia). Ela só é usada
-   no primeiro login. Nós com tag não expiram.
 
 ### 2. Recurso no Coolify
 
@@ -117,13 +114,13 @@ Duas travas, uma independente da outra:
    |---|---|
    | `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS` | os do seu `.env` |
    | `ALLOWED_TAILSCALE_USERS` | o e-mail da sua conta Tailscale (vírgula para mais de um) |
-   | `TS_AUTHKEY` | a chave do passo 1.5 |
    | `TS_HOSTNAME` | o nome neutro escolhido (ex.: `casa`) |
 
-4. **Deploy**. Nos logs do serviço `tailscale` deve aparecer o login, e no painel do
-   Tailscale, a máquina com a tag `tag:financas`.
-5. Depois do primeiro login, **apague `TS_AUTHKEY`** do Coolify: o estado do nó fica
-   no volume `tailscale-state`.
+4. **Deploy**. Na primeira subida, o log do serviço `tailscale` mostra um link de
+   login (`https://login.tailscale.com/a/...`). Abra-o logado na sua conta Tailscale e
+   aprove a máquina. Ela aparece no painel com a tag `tag:financas`, que não expira.
+   O login fica guardado no volume `tailscale-state`: os próximos deploys não pedem
+   nada. Se esse volume se perder, o link aparece de novo no log.
 
 ### 3. Levar o banco local
 

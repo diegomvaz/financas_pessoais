@@ -10,7 +10,6 @@ Variables* do Coolify.
 | `PLUGGY_CLIENT_SECRET` | dev e stack pessoal | — | Client Secret da sua aplicação Pluggy. |
 | `PLUGGY_ITEM_IDS` | dev e stack pessoal | — | IDs das suas conexões, separados por vírgula. Também dá para adicioná-las pela tela Conexões. |
 | `ALLOWED_TAILSCALE_USERS` | stack pessoal (obrigatória) | — | Logins Tailscale (e-mails) que podem usar a API, separados por vírgula. Vazia: sem essa conferência (dev e demo). |
-| `TS_AUTHKEY` | stack pessoal | — | Chave de autenticação do Tailscale, só para o primeiro login do nó. Apague depois. |
 | `TS_HOSTNAME` | stack pessoal | `app` | Nome do nó na tailnet: o app fica em `https://<nome>.<tailnet>.ts.net`. Use um nome neutro. |
 | `DEMO_CLIENT_ID` | dev e stack público | — | Client ID usado pela demonstração. Obrigatória no compose público. |
 | `DEMO_CLIENT_SECRET` | dev e stack público | — | Client Secret da demonstração. Obrigatória no compose público. |
