@@ -283,7 +283,8 @@ def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12,
     """Visão de patrimônio: para onde foi o dinheiro em cada mês, até `until` (inclusive).
 
     Por mês: o resultado da visão mensal (receitas − despesas, com as receitas do
-    mês, não a média), o investido (aplicado − resgatado), o extraordinário
+    mês), a média de receitas de 12 meses (`income_avg`, a mesma do painel, para a
+    tela mostrar o resultado pela média), o investido (aplicado − resgatado), o extraordinário
     (saídas − entradas) e a sobra = resultado − investido − extraordinário, o que
     ficou (ou saiu) do dinheiro em conta. A sobra é uma aproximação: compras no
     cartão contam no mês da compra, e a conta só paga a fatura depois.
@@ -307,13 +308,14 @@ def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12,
         (profile, keys[0]),
     ).fetchall()
     by_month = {r["month"]: r for r in rows}
+    avg = {m["month"]: m["income_avg"] for m in monthly_series(conn, profile, until, months)}
     series = []
     for k in keys:
         r = by_month.get(k)
         income, expenses, invested, extra = (
             (r["income"], r["expenses"], r["invested"], r["extraordinary"]) if r else (0, 0, 0, 0))
         result = income - expenses
-        series.append({"month": k, "income": round(income, 2), "expenses": round(expenses, 2),
+        series.append({"month": k, "income": round(income, 2), "income_avg": avg[k], "expenses": round(expenses, 2),
                        "result": round(result, 2), "invested": round(invested, 2),
                        "extraordinary": round(extra, 2), "free": round(result - invested - extra, 2)})
     if net_worth_now is not None:

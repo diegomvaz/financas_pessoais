@@ -373,7 +373,8 @@ def test_extraordinary_leaves_monthly_view_and_goes_to_wealth(client):
         w = get(client, "/api/wealth?month=2026-11", "pessoal").json
         assert w["month"] == "2026-11" and len(w["series"]) == 12 and w["series"][0]["month"] == "2025-12"
         nov = w["series"][-1]
-        assert nov == {"month": "2026-11", "income": 5000.0, "expenses": 180.0, "result": 4820.0,
+        assert {k: v for k, v in nov.items() if k != "income_avg"} == {  # média: teste próprio
+                       "month": "2026-11", "income": 5000.0, "expenses": 180.0, "result": 4820.0,
                        "invested": 1500.0, "extraordinary": 300.0, "free": 3020.0, "net_worth": 3500.0,
                        "net_worth_estimated": True}
         assert w["series"][0]["result"] == 0
@@ -408,6 +409,13 @@ def test_wealth_checks_profile(client):
     assert get(client, "/api/wealth?month=2026-11", "outro").status_code == 404
     w = get(client, "/api/wealth?month=2026-11", "demo").json
     assert w["extraordinary"] == [] and w["series"][-1]["free"] == 5000.0 - 480.0 - 1500.0
+
+
+def test_wealth_brings_income_average_like_dashboard(client):
+    w = get(client, "/api/wealth?month=2026-11", "pessoal").json["series"]
+    d = get(client, "/api/dashboard?month=2026-11", "pessoal").json["series"]
+    avg = {s["month"]: s["income_avg"] for s in d}
+    assert all(s["income_avg"] == avg[s["month"]] for s in w if s["month"] in avg)
 
 
 def test_categories_only_with_transactions(client):

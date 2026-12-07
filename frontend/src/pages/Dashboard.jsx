@@ -2,19 +2,20 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, useTransition 
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, CreditCard, Landmark, Scale, Wallet } from 'lucide-react'
 import { api } from '../api'
 import CategoryBars from '../components/CategoryBars'
+import IncomeModeTabs from '../components/IncomeModeTabs'
 import MonthlyChart from '../components/MonthlyChart'
 import RefreshButton from '../components/RefreshButton'
 import Stat from '../components/Stat'
 import TransactionList from '../components/TransactionList'
 import { money, monthShort, monthTitle, timeAgo, dateTime } from '../format'
 import { EMPTY_FILTERS } from '../filters'
+import { useIncomeMode } from '../incomeMode'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 
 const ACCOUNT_TYPE = { BANK: 'Conta', CREDIT: 'Cartão de crédito', INVESTMENT: 'Investimento', LOAN: 'Empréstimo' }
@@ -288,20 +289,6 @@ function Delta({ now, before, month }) {
   return <>{pct > 0 ? '▲' : pct < 0 ? '▼' : '='} {Math.abs(pct)}% vs {monthShort(month)}</>
 }
 
-// Receitas no card e no gráfico: média mensal de 12 meses (padrão) ou a do próprio mês.
-// A escolha fica salva no navegador.
-const INCOME_MODE_KEY = 'financas.incomeMode'
-function useIncomeMode() {
-  const [mode, setMode] = useState(() => {
-    try { return localStorage.getItem(INCOME_MODE_KEY) === 'month' ? 'month' : 'avg' } catch { return 'avg' }
-  })
-  const change = (value) => {
-    setMode(value)
-    try { localStorage.setItem(INCOME_MODE_KEY, value) } catch { /* modo privado: vale só nesta sessão */ }
-  }
-  return [mode, change]
-}
-
 const ChartCard = memo(function ChartCard({ series: raw, selected, onSelect, incomeMode, onIncomeModeChange }) {
   const [table, setTable] = useState(false)
   const avg = incomeMode === 'avg'
@@ -315,14 +302,7 @@ const ChartCard = memo(function ChartCard({ series: raw, selected, onSelect, inc
         <CardAction>
           <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
         </CardAction>
-        <Tabs value={incomeMode} onValueChange={onIncomeModeChange} className="col-span-full mt-1">
-          <TabsList aria-label="Como mostrar as receitas">
-            <TabsTrigger value="avg" title="Média mensal das receitas em 12 meses: o mês e os 11 anteriores (ou os seguintes, se não houver histórico)">
-              Média 12 meses
-            </TabsTrigger>
-            <TabsTrigger value="month" title="Receitas que entraram em cada mês">Do mês</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <IncomeModeTabs value={incomeMode} onChange={onIncomeModeChange} />
       </CardHeader>
       <CardContent className="flex-1">
         {table ? (

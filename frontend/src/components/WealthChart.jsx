@@ -3,11 +3,12 @@ import { Bar, CartesianGrid, ComposedChart, LabelList, Line, ReferenceLine, XAxi
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { axisMoney, money, monthShort, monthTitle } from '../format'
 
-// Evolução mês a mês, num eixo só (tudo em reais):
-// - barras: o economizado (resultado da visão mensal; negativo = gastou mais do que
-//   entrou) e o extraordinário pelo fluxo (+ entrou, − saiu);
-// - linha: o patrimônio no fim de cada mês; ponto cheio = foto real (gravada a cada
-//   sync), ponto vazado = estimado.
+// Evolução mês a mês, em dois eixos (tudo em reais):
+// - barras, no eixo da esquerda: o economizado (resultado da visão mensal; negativo =
+//   gastou mais do que entrou) e o extraordinário pelo fluxo (+ entrou, − saiu);
+// - linha, no eixo da direita: o patrimônio no fim de cada mês; ponto cheio = foto real
+//   (gravada a cada sync), ponto vazado = estimado. Eixo próprio, sem começar do zero:
+//   o patrimônio é muito maior que as barras, que num eixo só ficariam achatadas.
 // Cores: --saved e --extraordinary da paleta validada; a linha em tom neutro, distinta
 // das barras pela forma.
 const WEALTH_SERIES = {
@@ -48,8 +49,8 @@ function BarLabel({ x, y, width, height, value, show }) {
 
 export default function WealthChart({ series }) {
   const data = useMemo(() => series.map((s) => ({ ...s, extraFlow: -s.extraordinary })), [series])
-  const max = Math.max(0, ...data.flatMap((s) => ORDER.map((k) => Math.abs(s[k] ?? 0))))
   const barMax = Math.max(0, ...data.flatMap((s) => [Math.abs(s.result), Math.abs(s.extraFlow)]))
+  const nwMax = Math.max(0, ...data.map((s) => Math.abs(s.net_worth ?? 0)))
   // por mês, a barra que leva rótulo (ou nenhuma)
   const show = { result: new Set(), extraFlow: new Set() }
   for (const s of data) {
@@ -63,8 +64,10 @@ export default function WealthChart({ series }) {
         <CartesianGrid vertical={false} />
         <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} interval="preserveStartEnd"
           tickFormatter={monthShort} />
-        <YAxis tickLine={false} axisLine={false} width={72} tickFormatter={(v) => axisMoney(v, max)} />
-        <ReferenceLine y={0} stroke="var(--border)" />
+        <YAxis yAxisId="bars" tickLine={false} axisLine={false} width={72} tickFormatter={(v) => axisMoney(v, barMax)} />
+        <YAxis yAxisId="net_worth" orientation="right" domain={['auto', 'auto']} tickLine={false} axisLine={false}
+          width={72} tickFormatter={(v) => axisMoney(v, nwMax)} />
+        <ReferenceLine yAxisId="bars" y={0} stroke="var(--border)" />
         <ChartTooltip
           cursor={{ fill: 'var(--muted)', radius: 6 }}
           content={
@@ -102,13 +105,13 @@ export default function WealthChart({ series }) {
         />
         <ChartLegend content={<ChartLegendContent />} itemSorter={(item) => ORDER.indexOf(item.dataKey)} />
         {/* radius nas pontas: em valores negativos, o Recharts inverte a barra e o arredondamento vai junto */}
-        <Bar dataKey="result" fill="var(--color-result)" radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false}>
+        <Bar yAxisId="bars" dataKey="result" fill="var(--color-result)" radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false}>
           <LabelList dataKey="result" content={(p) => <BarLabel {...p} show={show.result} />} />
         </Bar>
-        <Bar dataKey="extraFlow" fill="var(--color-extraFlow)" radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false}>
+        <Bar yAxisId="bars" dataKey="extraFlow" fill="var(--color-extraFlow)" radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false}>
           <LabelList dataKey="extraFlow" content={(p) => <BarLabel {...p} show={show.extraFlow} />} />
         </Bar>
-        <Line dataKey="net_worth" type="linear" stroke="var(--color-net_worth)" strokeWidth={2}
+        <Line yAxisId="net_worth" dataKey="net_worth" type="linear" stroke="var(--color-net_worth)" strokeWidth={2}
           dot={(p) => <NetWorthDot key={`nw-${p.index}`} {...p} />}
           activeDot={{ r: 5, stroke: 'var(--background)', strokeWidth: 2 }} isAnimationActive={false}>
           <LabelList dataKey="net_worth" content={({ x, y, value, index }) => index === last && value != null && (

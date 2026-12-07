@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Landmark, PiggyBank, Sparkles, TrendingUp } from 'lucide-react'
 import { api } from '../api'
 import CategoryBars from '../components/CategoryBars'
+import IncomeModeTabs from '../components/IncomeModeTabs'
 import InvestmentMovements from '../components/InvestmentMovements'
 import Stat from '../components/Stat'
 import TransactionList from '../components/TransactionList'
 import WealthChart from '../components/WealthChart'
 import { EMPTY_FILTERS } from '../filters'
+import { useIncomeMode, wealthByIncomeMode } from '../incomeMode'
 import { investmentSubtype, money, monthShort, monthTitle } from '../format'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -28,6 +30,8 @@ export default function Wealth({ profile }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [table, setTable] = useState(false)
+  const [incomeMode, setIncomeMode] = useIncomeMode()  // o mesmo alternante do Painel
+  const avgIncome = incomeMode === 'avg'
   const [categories, setCategories] = useState(null)
   const [reload, setReload] = useState(0)
   const refresh = useCallback(() => setReload((n) => n + 1), [])
@@ -69,10 +73,13 @@ export default function Wealth({ profile }) {
     return [...groups.values()]
   }, [data])
 
+  // Pela média de receitas, o economizado é o mesmo resultado do Painel
+  const series = useMemo(() => data && wealthByIncomeMode(data.series, incomeMode), [data, incomeMode])
+
   if (error) return <p className="text-negative">{error}</p>
   if (!data) return <WealthSkeleton />
 
-  const { series, extraordinary, movements } = data
+  const { extraordinary, movements } = data
   const tabs = (
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList aria-label="O que mostrar na tabela">
@@ -111,7 +118,8 @@ export default function Wealth({ profile }) {
             <span className="block">+ contas {money(net.accounts)}</span>
           </>} />
         <Stat icon={PiggyBank} iconClass="text-[var(--saved)]" label="Economizado" value={signed(saved)}
-          valueClass={saved >= 0 ? 'text-positive' : 'text-negative'} note="receitas − despesas da visão mensal" />
+          valueClass={saved >= 0 ? 'text-positive' : 'text-negative'}
+          note={avgIncome ? 'média de receitas − despesas da visão mensal' : 'receitas − despesas da visão mensal'} />
         <Stat icon={Sparkles} iconClass="text-[var(--extraordinary)]" label="Extraordinário" value={money(Math.abs(extra))}
           note={extra >= 0 ? 'saídas − entradas extraordinárias' : 'entrou mais do que saiu'} />
         {/* extra = saídas − entradas; no resultado, o extraordinário entra com o sinal do
@@ -146,13 +154,14 @@ export default function Wealth({ profile }) {
       <Card>
         <CardHeader>
           <CardTitle>Para onde foi o dinheiro</CardTitle>
-          <CardDescription>Por mês, nos últimos 12 meses · economizado, extraordinário e patrimônio</CardDescription>
+          <CardDescription>Por mês, nos últimos 12 meses · economizado e extraordinário à esquerda, patrimônio no eixo da direita</CardDescription>
           <CardAction>
             <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
           </CardAction>
+          <IncomeModeTabs value={incomeMode} onChange={setIncomeMode} />
         </CardHeader>
         <CardContent>
-          {table ? <MonthsTable series={series} /> : <WealthChart series={series} />}
+          {table ? <MonthsTable series={series} avgIncome={avgIncome} /> : <WealthChart series={series} />}
           <p className="mt-3 text-xs text-muted-foreground">
             Patrimônio: ponto cheio é o saldo real (o app guarda uma foto a cada sincronização); ponto vazado
             é estimado a partir do mês seguinte, descontando o que entrou e saiu, sem a valorização dos
@@ -192,9 +201,9 @@ export default function Wealth({ profile }) {
   )
 }
 
-function MonthsTable({ series }) {
+function MonthsTable({ series, avgIncome }) {
   const cols = [
-    ['income', 'Receitas'], ['expenses', 'Despesas'], ['result', 'Economizado'],
+    ['income', avgIncome ? 'Receitas (média 12 meses)' : 'Receitas'], ['expenses', 'Despesas'], ['result', 'Economizado'],
     ['invested', 'Investido'], ['extraordinary', 'Extraordinário'], ['free', 'Sobra'],
     ['net_worth', 'Patrimônio'],
   ]
