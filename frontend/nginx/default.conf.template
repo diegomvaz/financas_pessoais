@@ -25,6 +25,13 @@ server {
         proxy_read_timeout 120s;
     }
 
+    # Manifesto do app instalado: o mime.types do nginx não conhece .webmanifest
+    location = /manifest.webmanifest {
+        default_type application/manifest+json;
+        add_header Cache-Control "no-cache";
+        try_files $uri =404;
+    }
+
     # Arquivos com hash no nome: cache longo
     location /assets/ {
         expires 1y;

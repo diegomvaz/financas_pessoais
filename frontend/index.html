@@ -5,6 +5,14 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Finanças pessoais</title>
+    <!-- Instalado na tela inicial: abre como app, sem a barra do navegador -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Finanças" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#f8fafc" />
     <script>
       // Aplica o tema antes de pintar a página (evita piscar claro→escuro).
       // Mesma regra de src/theme.js: escolha salva ou, sem escolha, a do sistema.
@@ -13,6 +21,8 @@
         try { t = localStorage.getItem('financas.theme') } catch (e) {}
         if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         document.documentElement.dataset.theme = t
+        // cor da barra de status no app instalado (a mesma do fundo; ver THEME_COLORS em theme.js)
+        document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0a0a0a' : '#f8fafc'
       })()
     </script>
   </head>

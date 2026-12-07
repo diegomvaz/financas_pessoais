@@ -20,7 +20,7 @@ Tailscale ([deploy](docs/deploy.md#conta-pessoal-só-pela-rede-tailscale)).
 
 - Painel: saldo em contas, receitas e despesas do mês, evolução de 6 meses (receitas
   pela média de 12 meses ou as do mês),
-  despesas por categoria (clique para filtrar a lista), contas e transações; tema claro e escuro; feito também para celular
+  despesas por categoria (clique para filtrar a lista), contas e transações; tema claro e escuro; feito também para celular, onde pode ser instalado na tela inicial e abre como app, sem a barra do navegador
 - Totais sem dupla contagem: pagamento de fatura, transferências entre suas contas
   e investimentos ficam fora de receitas e despesas
 - Patrimônio: o patrimônio de hoje (investimentos + contas) com a composição por
