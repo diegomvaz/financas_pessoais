@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 
 const STORAGE_KEY = 'financas.profile'
 const PAGES = [
-  { id: 'dashboard', label: 'Painel' },
+  { id: 'dashboard', label: 'Mensal' },
   { id: 'period', label: 'Acumulado' },
   { id: 'wealth', label: 'Patrimônio' },
   { id: 'settings', label: 'Conexões' },

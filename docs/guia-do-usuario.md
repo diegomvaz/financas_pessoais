@@ -29,7 +29,7 @@ Na tela **Conexões** (perfil Minha conta):
 - **Pelo widget**: **Conectar um banco pelo widget da Pluggy** cria uma conexão nova
   na sua aplicação Pluggy e a adiciona aqui.
 - **Sincronizar agora**: baixa o que a Pluggy já tem, sem esperar o sync automático.
-  Para a Pluggy consultar o banco também, use **Atualizar dados** no painel.
+  Para a Pluggy consultar o banco também, use **Atualizar dados** na visão Mensal.
 - **remover**: apaga do app as contas e transações da conexão; nada é apagado na
   Pluggy. Se o ID estiver em `PLUGGY_ITEM_IDS`, ele volta na próxima sincronização.
   Para tirar de vez, apague-o do `.env` também.
@@ -40,7 +40,7 @@ Os IDs adicionados pela tela ficam salvos no banco local. Copie-os para
 ## Buscando transações novas
 
 A Pluggy consulta seus bancos sozinha uma vez por dia. Para não esperar, clique em
-**Atualizar dados** no topo do painel. O app:
+**Atualizar dados** no topo da visão Mensal. O app:
 
 1. pede à Pluggy para consultar seus bancos agora;
 2. espera a consulta terminar (de alguns segundos a poucos minutos);
@@ -56,7 +56,7 @@ já tem. Se o banco recusar o acesso ou pedir uma confirmação, reconecte-o em
 O **Sincronizar agora**, na tela Conexões, só baixa o que a Pluggy já tem, sem
 consultar o banco.
 
-## Entendendo o painel
+## Entendendo a visão Mensal
 
 | Item | O que mostra |
 |---|---|
@@ -86,7 +86,7 @@ exemplo, o dinheiro de um empréstimo ou a venda de um carro).
 
 ## Acumulado
 
-A página **Acumulado** soma um período inteiro, com as mesmas regras do Painel
+A página **Acumulado** soma um período inteiro, com as mesmas regras da visão Mensal
 (fatura, transferências entre suas contas, investimentos e extraordinários ficam fora).
 
 - **Período**: um ano com dados (o atual é o padrão), **Últimos 12 meses** ou
@@ -99,7 +99,7 @@ A página **Acumulado** soma um período inteiro, com as mesmas regras do Painel
   até o mês atual, para meses sem histórico ou ainda por vir não puxarem a média para
   baixo. O número de meses aparece embaixo do título.
 - **Incluir extraordinárias**: desligado (o padrão), as transações marcadas como
-  extraordinárias ficam fora, como no Painel. Ligado, as entradas extraordinárias
+  extraordinárias ficam fora, como na visão Mensal. Ligado, as entradas extraordinárias
   contam como receita e as saídas como despesa, cada uma na sua categoria, e deixam de
   ficar esmaecidas na lista.
 
@@ -107,9 +107,9 @@ A página **Acumulado** soma um período inteiro, com as mesmas regras do Painel
 |---|---|
 | Receitas, Despesas, Resultado | somados no período (ou por mês), com o outro valor na nota. |
 | Guardado das receitas | o resultado dividido pelas receitas do período, em % |
-| Gráfico | no Acumulado, uma linha com o quanto já entrou e outra com o quanto já saiu desde o início do período (a distância entre elas é o resultado acumulado); na Média mensal, as colunas de cada mês com a média em linhas tracejadas. Em "Tabela", mês a mês com o resultado acumulado, o total e a média |
+| Gráfico | no Acumulado, uma linha com o quanto já entrou, outra com o quanto já saiu desde o início do período e a do resultado acumulado até cada mês; na Média mensal, as colunas de cada mês, o resultado de cada mês (sem acumular) numa linha com pontos e a média de receitas e despesas em linhas tracejadas. Em "Tabela", mês a mês com o resultado acumulado, o total e a média |
 | Despesas por categoria | somadas no período (ou por mês). Clique numa categoria para filtrar a lista |
-| Transações | as do período, com a mesma busca, filtros, detalhes e troca de categoria do Painel. Aparecem 200 por vez (um ano tem milhares); **Mostrar mais** e **Mostrar todas** trazem o resto. Busca e filtros procuram no período inteiro |
+| Transações | as do período, com a mesma busca, filtros, detalhes e troca de categoria da visão Mensal. Aparecem 200 por vez (um ano tem milhares); **Mostrar mais** e **Mostrar todas** trazem o resto. Busca e filtros procuram no período inteiro |
 
 ## Patrimônio
 
@@ -120,12 +120,12 @@ A página **Patrimônio** mostra os últimos 12 meses (até o mês atual) de out
 |---|---|
 | Patrimônio hoje | investimentos + saldo das contas, agora. Só o que está conectado: bens (imóvel, carro), dívidas de empréstimo ou financiamento e as faturas dos cartões (gastos ainda a pagar) não entram |
 | Composição do patrimônio | cada aplicação e, numa linha só, as contas correntes, com o saldo, a % do total e, quando o banco informa, o valor aplicado, o rendimento e o vencimento. Aplicações de menos de R$ 1 não aparecem na lista, mas contam no total. Clique numa aplicação para ver as movimentações dela na tabela de baixo; clique de novo para ver todas |
-| Economizado | receitas − despesas da visão mensal no período. Segue o alternante **Média 12 meses / Do mês** do gráfico, o mesmo do Painel: pela média, cada mês tem o mesmo resultado do Painel |
+| Economizado | receitas − despesas da visão mensal no período. Segue o alternante **Média 12 meses / Do mês** do gráfico, o mesmo da visão Mensal: pela média, cada mês tem o mesmo resultado da visão Mensal |
 | Extraordinário | saldo das transações marcadas como extraordinárias no período (saídas − entradas) |
 | Resultado do ano | economizado + extraordinário (+ entrou, − saiu): quanto o patrimônio mudou no período, sem contar a valorização dos investimentos |
 | Para onde foi o dinheiro | mês a mês: em barras, o economizado (negativo quando gastou mais do que entrou) e o extraordinário (+ entrou, − saiu); em linha, o patrimônio no fim do mês, num eixo próprio à direita para as barras não ficarem achatadas (ponto cheio = real, ponto vazado = estimado). Os valores maiores e o patrimônio de hoje vêm escritos no gráfico. Passe o mouse para ver também o investido e a sobra em conta (economizado − investido − saídas extraordinárias). Em "Tabela", tudo isso com receitas e despesas. O alternante **Média 12 meses / Do mês** muda as receitas e, com elas, o economizado e a sobra; o patrimônio não muda, porque é o dinheiro real |
 | Extraordinários por categoria | ao lado da composição: o saldo das extraordinárias de cada categoria no período (+ entrou, − saiu). Clique numa categoria para filtrar a lista abaixo; clique de novo para tirar o filtro |
-| Tabela de baixo | duas abas. **Extraordinárias**: a mesma lista de transações do Painel (busca, ordenação, filtros, detalhes e troca de categoria), com as extraordinárias do período e a data com o ano; desligar "Extraordinário" nos detalhes devolve a transação à visão mensal. **Investimentos**: as movimentações das aplicações no período (aplicação, resgate, rendimento, imposto), com a instituição, quantidade × preço da cota e o valor líquido com o sinal da conta (aplicação saiu, −; resgate e rendimento entraram, +). Tem a mesma busca, ordenação e filtros por coluna da lista de transações (veja abaixo); "entradas" no filtro de valor são resgates e rendimentos. Movimentações de menos de R$ 1 ficam de fora |
+| Tabela de baixo | duas abas. **Extraordinárias**: a mesma lista de transações da visão Mensal (busca, ordenação, filtros, detalhes e troca de categoria), com as extraordinárias do período e a data com o ano; desligar "Extraordinário" nos detalhes devolve a transação à visão mensal. **Investimentos**: as movimentações das aplicações no período (aplicação, resgate, rendimento, imposto), com a instituição, quantidade × preço da cota e o valor líquido com o sinal da conta (aplicação saiu, −; resgate e rendimento entraram, +). Tem a mesma busca, ordenação e filtros por coluna da lista de transações (veja abaixo); "entradas" no filtro de valor são resgates e rendimentos. Movimentações de menos de R$ 1 ficam de fora |
 
 **Patrimônio de cada mês.** A Pluggy só informa o saldo de agora, então o app guarda
 uma foto do patrimônio a cada sincronização. Num mês com foto, o gráfico mostra o
@@ -153,7 +153,8 @@ os vizinhos do mês atual ficam guardados, então abrem na hora.
   deixa de ser agrupada por dia e mostra a data em cada linha.
 - **Filtrar**: o funil de cada coluna filtra por dias, trecho da descrição,
   categorias, contas ou valor (entradas, saídas, mínimo e máximo). No celular, os
-  filtros ficam no botão **Filtros**. Os filtros ativos aparecem como etiquetas acima
+  filtros ficam no botão **Filtros**, e a busca, os filtros e a ordenação ficam fixos no topo
+  ao rolar a lista. Os filtros ativos aparecem como etiquetas acima
   da lista.
 - **Ocultar transferências entre suas contas, faturas, investimentos e extraordinários**:
   o interruptor tira da lista tudo o que fica fora dos totais do mês. Vem ligado; se

@@ -30,7 +30,7 @@ export default function Wealth({ profile }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [table, setTable] = useState(false)
-  const [incomeMode, setIncomeMode] = useIncomeMode()  // o mesmo alternante do Painel
+  const [incomeMode, setIncomeMode] = useIncomeMode()  // o mesmo alternante da visão Mensal
   const avgIncome = incomeMode === 'avg'
   const [categories, setCategories] = useState(null)
   const [reload, setReload] = useState(0)
@@ -73,7 +73,7 @@ export default function Wealth({ profile }) {
     return [...groups.values()]
   }, [data])
 
-  // Pela média de receitas, o economizado é o mesmo resultado do Painel
+  // Pela média de receitas, o economizado é o mesmo resultado da visão Mensal
   const series = useMemo(() => data && wealthByIncomeMode(data.series, incomeMode), [data, incomeMode])
 
   if (error) return <p className="text-negative">{error}</p>
@@ -172,7 +172,7 @@ export default function Wealth({ profile }) {
         </CardContent>
       </Card>
 
-      {/* overflow-clip: o cabeçalho da tabela gruda no topo da página, como no Painel */}
+      {/* overflow-clip: o cabeçalho da tabela gruda no topo da página, como na visão Mensal */}
       <Card ref={txCard} className="scroll-mt-4 overflow-clip">
         {/* no celular as abas vão para o conteúdo: o cabeçalho fica com uma coluna só */}
         <CardHeader className="max-sm:!grid-cols-1">
@@ -193,7 +193,7 @@ export default function Wealth({ profile }) {
               onChanged={refresh} filters={filters} onFiltersChange={setFilters} outsideToggle={false} withYear />
           ) : (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              Nenhuma ainda. No Painel, abra os detalhes de um valor grande e pontual e ligue “Extraordinário”.
+              Nenhuma ainda. Na visão Mensal, abra os detalhes de um valor grande e pontual e ligue “Extraordinário”.
             </p>
           )}
         </CardContent>

@@ -27,7 +27,7 @@ const signed = (v) => `${v >= 0 ? '+' : '−'} ${money(Math.abs(v))}`
 
 /**
  * Visão acumulada: receitas, despesas e categorias somadas num período escolhido (ex.:
- * janeiro a dezembro), ou pela média mensal do período. As regras são as do Painel:
+ * janeiro a dezembro), ou pela média mensal do período. As regras são as da visão Mensal:
  * fatura, transferências entre suas contas, investimentos e extraordinários ficam fora.
  */
 export default function Period({ profile }) {
@@ -153,7 +153,8 @@ export default function Period({ profile }) {
             <CardHeader>
               <CardTitle>{avg ? 'Receitas e despesas por mês' : 'Receitas e despesas acumuladas'}</CardTitle>
               <CardDescription>
-                {avg ? 'Cada mês do período; tracejado: a média mensal' : 'Quanto já entrou e saiu desde o início do período'}
+                {avg ? 'Cada mês do período, com o resultado do mês; tracejado: a média mensal'
+                  : 'Quanto já entrou e saiu desde o início do período, e o resultado acumulado'}
               </CardDescription>
               <CardAction>
                 <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
@@ -177,7 +178,7 @@ export default function Period({ profile }) {
           </Card>
         </section>
 
-        {/* overflow-clip: o cabeçalho da tabela gruda no topo da página, como no Painel */}
+        {/* overflow-clip: o cabeçalho da tabela gruda no topo da página, como na visão Mensal */}
         <Card ref={txCard} className="scroll-mt-4 overflow-clip">
           <CardHeader>
             <CardTitle>Transações</CardTitle>

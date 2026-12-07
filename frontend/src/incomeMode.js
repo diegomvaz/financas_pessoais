@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-// Receitas no Painel e no Patrimônio: média mensal de 12 meses (padrão) ou a do próprio
+// Receitas na visão Mensal e no Patrimônio: média mensal de 12 meses (padrão) ou a do próprio
 // mês. A escolha fica salva no navegador e vale para as duas telas.
 const KEY = 'financas.incomeMode'
 
@@ -18,7 +18,7 @@ export function useIncomeMode() {
 const round2 = (v) => Math.round(v * 100) / 100
 
 // Série do Patrimônio (GET /api/wealth) com as receitas pela média: o economizado de
-// cada mês passa a ser média de receitas − despesas, o mesmo resultado do Painel, e a
+// cada mês passa a ser média de receitas − despesas, o mesmo resultado da visão Mensal, e a
 // sobra acompanha. O patrimônio não muda: é o dinheiro real.
 export function wealthByIncomeMode(series, mode) {
   if (mode !== 'avg') return series
