@@ -1,7 +1,8 @@
 # Deploy no Coolify (build pack "Docker Compose"). Detalhes em docs/deploy.md.
 # - Defina o domínio só no serviço "web" (porta 80) pela interface do Coolify.
-# - Produção mostra só a DEMONSTRAÇÃO. As variáveis PLUGGY_* (conta pessoal) não
-#   são repassadas de propósito: mesmo cadastradas no Coolify, não chegam aos containers.
+# - Este stack é PÚBLICO e mostra só a DEMONSTRAÇÃO. As variáveis PLUGGY_* (conta pessoal)
+#   não são repassadas de propósito: mesmo cadastradas no Coolify, não chegam aos containers.
+#   A conta pessoal tem stack próprio, só pela rede Tailscale: docker-compose.pessoal.yml.
 services:
   web:
     build: ./frontend

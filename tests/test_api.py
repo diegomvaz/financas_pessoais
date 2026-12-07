@@ -506,3 +506,41 @@ def test_income_average_window():
         assert s["income"] == 5000.0  # a receita do mês continua lá
     finally:
         conn.close()
+
+
+# --- trava do Tailscale (deploy da conta pessoal) -------------------------------------
+
+def test_tailscale_guard(client, monkeypatch):
+    # sem a variável (dev e demo): nada muda
+    assert get(client, "/api/config", "pessoal").status_code == 200
+    monkeypatch.setenv("ALLOWED_TAILSCALE_USERS", "dono@example.com, Outro@Example.com")
+    assert get(client, "/api/config", "pessoal").status_code == 403  # sem cabeçalho
+    def as_user(login, path="/api/dashboard?month=2026-11"):
+        return client.get(path, headers={"X-Profile": "pessoal", "Tailscale-User-Login": login})
+    assert as_user("intruso@example.com").status_code == 403
+    assert as_user("dono@example.com").status_code == 200
+    assert as_user("outro@example.com").status_code == 200  # sem diferença de maiúsculas
+    assert client.put("/api/transactions/x/category", json={"category": "Groceries"},
+                      headers={"X-Profile": "pessoal"}).status_code == 403  # escritas também
+    assert client.get("/api/health").status_code == 200  # healthcheck do Docker continua livre
+
+
+# --- backup do banco ------------------------------------------------------------------
+
+def test_backup(tmp_path):
+    import sqlite3
+    from datetime import date
+    from financas import backup
+    dest = backup.backup_to(tmp_path / "copia.db")
+    copy = sqlite3.connect(dest)
+    try:
+        assert copy.execute("SELECT COUNT(*) FROM transactions").fetchone()[0] > 0
+        assert copy.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+    finally:
+        copy.close()
+    folder = tmp_path / "backups"
+    folder.mkdir()
+    for d in ("2026-01-01", "2026-01-02", "2026-01-03"):
+        (folder / f"financas-{d}.db").write_bytes(b"")
+    backup.backup_rotating(folder, keep=2)
+    assert sorted(f.name for f in folder.iterdir()) == ["financas-2026-01-03.db", f"financas-{date.today()}.db"]

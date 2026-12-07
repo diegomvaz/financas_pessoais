@@ -8,11 +8,13 @@ O app tem dois **perfis**, cada um com credenciais Pluggy próprias vindas de va
 
 | Perfil | Variáveis | Onde existe | Acesso |
 |---|---|---|---|
-| **Minha conta** (`pessoal`) | `PLUGGY_*` | só em desenvolvimento | adiciona e remove conexões, sincroniza |
-| **Demonstração** (`demo`) | `DEMO_*` | desenvolvimento e produção | somente leitura, dados fictícios do sandbox |
+| **Minha conta** (`pessoal`) | `PLUGGY_*` | desenvolvimento e um deploy próprio, só pela rede Tailscale | adiciona e remove conexões, sincroniza |
+| **Demonstração** (`demo`) | `DEMO_*` | desenvolvimento e o deploy público | somente leitura, dados fictícios do sandbox |
 
-Não há cadastro nem login. Em produção, o site abre direto na demonstração e as
-variáveis `PLUGGY_*` nem chegam aos containers.
+Não há cadastro nem login. O site público abre direto na demonstração, e as
+variáveis `PLUGGY_*` nem chegam aos containers dele. A conta pessoal roda num stack
+separado, sem domínio nem porta aberta, alcançável só pelos seus aparelhos na rede
+Tailscale ([deploy](docs/deploy.md#conta-pessoal-só-pela-rede-tailscale)).
 
 ## Funcionalidades
 
@@ -87,6 +89,7 @@ financas/            backend (pacote Python)
   transfers.py       pares de transferências entre suas contas e de pagamentos de fatura
   rules.py           regras de categoria suas (transação, descrição, cartão) e CLI
   db.py              schema SQLite, migração e gravação
+  backup.py          cópia consistente do banco (CLI)
   pluggy.py          cliente da API da Pluggy
 frontend/            React (Vite) + nginx
   src/pages/         Painel, Patrimônio e Conexões
@@ -96,7 +99,9 @@ frontend/            React (Vite) + nginx
 tests/               testes da API, das regras e dos pares de transferência (pytest)
 docs/                documentação
 Dockerfile           imagem dos serviços api e sync
-docker-compose.yml   stack de produção (Coolify), só com a demonstração
+docker-compose.yml   stack público (Coolify), só com a demonstração
+docker-compose.pessoal.yml  stack da conta pessoal (Coolify), só pela rede Tailscale
+tailscale/           imagem do nó Tailscale do stack pessoal (tailscale serve → web)
 ```
 
 ## Documentação

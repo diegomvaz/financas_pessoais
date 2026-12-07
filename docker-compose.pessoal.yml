@@ -1,0 +1,73 @@
+# Deploy da CONTA PESSOAL (dados reais), só alcançável pela sua rede Tailscale.
+# Recurso separado no Coolify (build pack "Docker Compose", este arquivo). Detalhes em docs/deploy.md.
+# - NÃO defina domínio em nenhum serviço: nada aqui passa pelo proxy público do Coolify.
+# - Nenhum serviço tem "ports": o único caminho até o app é o nó Tailscale ("tailscale"),
+#   que publica o "web" em https://<TS_HOSTNAME>.<sua-rede>.ts.net só para a rede Tailscale.
+# - A api confere o login Tailscale de cada requisição (ALLOWED_TAILSCALE_USERS).
+services:
+  tailscale:
+    build: ./tailscale
+    restart: unless-stopped
+    hostname: ${TS_HOSTNAME:-app}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}  # só no primeiro login; depois o estado fica no volume
+      TS_HOSTNAME: ${TS_HOSTNAME:-app}
+      TS_EXTRA_ARGS: --advertise-tags=tag:financas
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+    depends_on:
+      - web
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    expose:
+      - "80"
+    environment:
+      API_UPSTREAM: api:5000
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  api:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "5000"
+    environment:
+      PLUGGY_CLIENT_ID: ${PLUGGY_CLIENT_ID:?defina PLUGGY_CLIENT_ID}
+      PLUGGY_CLIENT_SECRET: ${PLUGGY_CLIENT_SECRET:?defina PLUGGY_CLIENT_SECRET}
+      PLUGGY_ITEM_IDS: ${PLUGGY_ITEM_IDS:-}
+      ALLOWED_TAILSCALE_USERS: ${ALLOWED_TAILSCALE_USERS:?defina ALLOWED_TAILSCALE_USERS}
+    volumes:
+      - financas-pessoal-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  sync:
+    build: .
+    restart: unless-stopped
+    command: ["python", "-m", "financas.sync", "--loop"]
+    environment:
+      PLUGGY_CLIENT_ID: ${PLUGGY_CLIENT_ID:?defina PLUGGY_CLIENT_ID}
+      PLUGGY_CLIENT_SECRET: ${PLUGGY_CLIENT_SECRET:?defina PLUGGY_CLIENT_SECRET}
+      PLUGGY_ITEM_IDS: ${PLUGGY_ITEM_IDS:-}
+      SYNC_INTERVAL_SECONDS: ${SYNC_INTERVAL_SECONDS:-21600}  # 6h
+    volumes:
+      - financas-pessoal-data:/app/data
+    depends_on:
+      api:
+        condition: service_healthy  # a api cria/migra o banco
+
+volumes:
+  financas-pessoal-data:
+  tailscale-state:

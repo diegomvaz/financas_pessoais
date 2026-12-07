@@ -1,13 +1,15 @@
 """API Flask do app de finanças.
 
 Não há login: o app tem dois perfis fixos (ver profiles.py), escolhidos pelo
-cabeçalho X-Profile. Só existem os perfis configurados no ambiente; em produção,
-apenas a demo, que é somente leitura.
+cabeçalho X-Profile. Só existem os perfis configurados no ambiente: o deploy público
+tem só a demo, que é somente leitura; o da conta pessoal só é alcançável pela rede
+Tailscale e confere o login em ALLOWED_TAILSCALE_USERS.
 
 Desenvolvimento (na raiz do projeto):
     .venv\\Scripts\\python -m flask --app financas.api run --port 5000 --debug
 Produção: gunicorn financas.api:app (ver Dockerfile).
 """
+import os
 import re
 from datetime import date
 from functools import wraps
@@ -70,6 +72,24 @@ def _pluggy_error(e: requests.HTTPError):
 @app.errorhandler(405)
 def _http_error(e):
     return jsonify({"error": e.description}), e.code
+
+
+def allowed_tailscale_users() -> set[str]:
+    raw = os.getenv("ALLOWED_TAILSCALE_USERS", "")
+    return {u.strip().lower() for u in raw.split(",") if u.strip()}
+
+
+@app.before_request
+def _tailscale_guard():
+    # Deploy da conta pessoal (docker-compose.pessoal.yml): o app só é alcançável pela
+    # rede Tailscale, e o `tailscale serve` informa quem pediu em Tailscale-User-Login.
+    # Segunda trava: mesmo dentro da rede, só os logins listados passam.
+    allowed = allowed_tailscale_users()
+    if not allowed or request.path == "/api/health":
+        return
+    login = request.headers.get("Tailscale-User-Login", "").strip().lower()
+    if login not in allowed:
+        raise ApiError("Acesso não autorizado", 403)
 
 
 @app.before_request

@@ -6,7 +6,8 @@ elas estão definidas:
     pessoal  PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET, PLUGGY_ITEM_IDS
     demo     DEMO_CLIENT_ID,   DEMO_CLIENT_SECRET,   DEMO_ITEM_IDS
 
-Em produção só a demo é configurada (o docker-compose nem repassa PLUGGY_*).
+O stack público só configura a demo (o docker-compose.yml nem repassa PLUGGY_*); a
+conta pessoal roda no docker-compose.pessoal.yml, alcançável só pela rede Tailscale.
 """
 import os
 from dataclasses import dataclass

@@ -49,10 +49,16 @@ Não há usuários nem login. O app tem dois perfis fixos, definidos em `financa
   inexistente ou não configurado responde 404.
 - Escritas (adicionar ou remover conexão, sincronizar, atualizar com o banco,
   abrir o widget) respondem 403 na demo.
-- **Por que a conta pessoal não aparece em produção:** o `docker-compose.yml` só
+- **Por que a conta pessoal não aparece no site público:** o `docker-compose.yml` só
   repassa `DEMO_*` aos containers. Mesmo que `PLUGGY_*` seja cadastrada no Coolify
   por engano, ela não chega ao app, e o perfil pessoal não existe lá.
-  Como não há login, isso é o que protege seus dados. **Não adicione `PLUGGY_*` ao compose.**
+  Como não há login, isso é o que protege seus dados. **Não adicione `PLUGGY_*` a esse compose.**
+- **Conta pessoal na nuvem** (`docker-compose.pessoal.yml`): stack separado, com volume
+  próprio e sem domínio nem porta aberta. Um nó Tailscale no próprio compose
+  (`tailscale/`, `tailscale serve` → `web:80`) publica o app em HTTPS só para a sua
+  tailnet. A api confere o cabeçalho `Tailscale-User-Login`, que o `serve` preenche,
+  contra `ALLOWED_TAILSCALE_USERS` e responde 403 aos demais (`/api/health` fica livre
+  para o healthcheck). Passo a passo em [deploy.md](deploy.md#conta-pessoal-só-pela-rede-tailscale).
 
 ### Por que não há login por pessoa
 
@@ -309,8 +315,10 @@ gerados pela CLI do shadcn; o lint os ignora). O tema claro/escuro usa o atribut
 
 | Ponto | Como é tratado |
 |---|---|
-| Dados pessoais em produção | o perfil pessoal não existe lá (o compose não repassa `PLUGGY_*`) |
+| Dados pessoais no site público | o perfil pessoal não existe lá (o compose público não repassa `PLUGGY_*`) |
+| Dados pessoais na nuvem | stack próprio só na rede Tailscale (sem domínio nem porta), regras da tailnet liberando só a porta 443 e login conferido pela api (`ALLOWED_TAILSCALE_USERS`) |
+| Perda do banco na nuvem | `python -m financas.backup` diário pelas Scheduled Tasks do Coolify (14 cópias) e cópia fora da VPS |
 | Demo alterada por visitantes | as rotas de escrita respondem 403 para a demo |
 | Credenciais | só em variáveis de ambiente; o `.env` está no `.gitignore` |
 | CSRF | escritas só aceitam `application/json`, que outro site não consegue enviar sem uma autorização CORS que este servidor não dá |
-| Dados locais | `data/financas.db` fica só no seu computador e no `.gitignore` |
+| Dados locais | `data/financas.db` fica fora do git (`.gitignore`) |
