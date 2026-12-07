@@ -42,6 +42,13 @@ _IS_EXTRAORDINARY = ("EXISTS (SELECT 1 FROM extraordinary x"
 _IS_INVESTMENT = f"({_CATEGORY} IN ({_sql_list(INVESTMENT_CATEGORIES)}) AND NOT {_IS_EXTRAORDINARY})"
 # Entra nos totais de receita e despesa
 _EXCLUDED_SQL = f"NOT ({_IS_OWN_TRANSFER} OR {_IS_INTERNAL} OR {_IS_INVESTMENT} OR {_IS_EXTRAORDINARY})"
+# O mesmo, com as extraordinárias contando (opção da visão acumulada): entradas são
+# receita, saídas são despesa, na categoria de cada uma
+_WITH_EXTRAORDINARY_SQL = f"NOT ({_IS_OWN_TRANSFER} OR {_IS_INTERNAL} OR {_IS_INVESTMENT})"
+
+
+def _totals_filter(with_extraordinary: bool) -> str:
+    return _WITH_EXTRAORDINARY_SQL if with_extraordinary else _EXCLUDED_SQL
 
 # Receita x despesa:
 # - Conta (BANK etc.): o sinal decide. Positivo entrou, negativo saiu.
@@ -92,32 +99,69 @@ def available_months(conn: sqlite3.Connection, profile: str) -> list[str]:
 
 def month_summary(conn: sqlite3.Connection, profile: str, month: str) -> dict:
     """Receitas, despesas e gastos por categoria de um mês (YYYY-MM)."""
-    params = (profile, month)
+    return {"month": month, **period_summary(conn, profile, month, month)}
+
+
+def period_summary(conn: sqlite3.Connection, profile: str, start: str, end: str,
+                   with_extraordinary: bool = False) -> dict:
+    """Receitas, despesas e gastos por categoria somados de `start` a `end` (YYYY-MM,
+    inclusive). `with_extraordinary`: as extraordinárias contam nos totais e categorias
+    (`extraordinary` continua trazendo o saldo delas, à parte)."""
+    params = (profile, start, end)
+    included = _totals_filter(with_extraordinary)
+    period = "substr(t.date, 1, 7) BETWEEN ? AND ?"
     totals = conn.execute(
         f"""SELECT
-              COALESCE(SUM(CASE WHEN {_EXCLUDED_SQL} THEN {INCOME_SQL} END), 0) AS income,
-              COALESCE(SUM(CASE WHEN {_EXCLUDED_SQL} THEN {EXPENSE_SQL} END), 0) AS expenses,
+              COALESCE(SUM(CASE WHEN {included} THEN {INCOME_SQL} END), 0) AS income,
+              COALESCE(SUM(CASE WHEN {included} THEN {EXPENSE_SQL} END), 0) AS expenses,
               -- aplicado menos resgatado (negativo = resgatou mais do que aplicou)
               COALESCE(SUM(CASE WHEN {_IS_INVESTMENT} THEN -{FLOW_SQL} END), 0) AS invested,
               -- saídas menos entradas extraordinárias (positivo = saiu)
               COALESCE(SUM(CASE WHEN {_IS_EXTRAORDINARY} THEN -{FLOW_SQL} END), 0) AS extraordinary
-            {_USER_TX} AND substr(t.date, 1, 7) = ?""",
+            {_USER_TX} AND {period}""",
         params,
     ).fetchone()
     categories = conn.execute(
         f"""SELECT COALESCE({CATEGORY_SQL}, 'Sem categoria') AS category,
                    SUM({EXPENSE_SQL}) AS total, COUNT(*) AS count
-            {_USER_TX} AND substr(t.date, 1, 7) = ? AND {EXPENSE_SQL} IS NOT NULL AND {_EXCLUDED_SQL}
+            {_USER_TX} AND {period} AND {EXPENSE_SQL} IS NOT NULL AND {included}
             GROUP BY 1 HAVING total > 0 ORDER BY total DESC""",
         params,
     ).fetchall()
     return {
-        "month": month,
         "income": round(totals["income"], 2),
         "expenses": round(totals["expenses"], 2),
         "invested": round(totals["invested"], 2),
         "extraordinary": round(totals["extraordinary"], 2),
         "categories": [{**dict(r), "total": round(r["total"], 2)} for r in categories],
+    }
+
+
+def months_between(start: str, end: str) -> int:
+    """Quantos meses de `start` a `end` (YYYY-MM, inclusive); 0 se `end` vem antes."""
+    (y1, m1), (y2, m2) = map(int, start.split("-")), map(int, end.split("-"))
+    return max(0, (y2 * 12 + m2) - (y1 * 12 + m1) + 1)
+
+
+def period(conn: sqlite3.Connection, profile: str, start: str, end: str, today: date | None = None,
+           with_extraordinary: bool = False) -> dict:
+    """Visão acumulada de `start` a `end` (YYYY-MM, inclusive): totais, série mês a mês,
+    transações e `average_months`, o divisor da média mensal: os meses do período do
+    primeiro mês com dados até o mês atual (meses futuros só teriam parcelas do cartão,
+    e meses antes do histórico não são de gasto zero)."""
+    current = (today or date.today()).strftime("%Y-%m")
+    months = available_months(conn, profile)
+    first = months[-1] if months else start
+    average_months = max(1, months_between(max(start, first), min(end, current)))
+    return {
+        "from": start,
+        "to": end,
+        "with_extraordinary": with_extraordinary,
+        "summary": period_summary(conn, profile, start, end, with_extraordinary),
+        "series": monthly_series(conn, profile, end, months_between(start, end), today=today,
+                                 with_extraordinary=with_extraordinary),
+        "average_months": average_months,
+        "transactions": _transaction_rows(conn, profile, "substr(t.date, 1, 7) BETWEEN ? AND ?", (start, end)),
     }
 
 
@@ -131,7 +175,7 @@ AVERAGE_WINDOW = 12  # meses da média de receitas
 
 
 def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: int = 6,
-                   today: date | None = None) -> list[dict]:
+                   today: date | None = None, with_extraordinary: bool = False) -> list[dict]:
     """Receitas e despesas dos `months` meses até `until` (inclusive), sem lacunas.
 
     `income_avg`: média mensal das receitas em 12 meses. A janela é o mês e os 11
@@ -144,7 +188,7 @@ def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: i
         f"""SELECT substr(t.date, 1, 7) AS month,
                    COALESCE(SUM({INCOME_SQL}), 0) AS income,
                    COALESCE(SUM({EXPENSE_SQL}), 0) AS expenses
-            {_USER_TX} AND {_EXCLUDED_SQL}
+            {_USER_TX} AND {_totals_filter(with_extraordinary)}
             GROUP BY 1""",
         (profile,),
     ).fetchall()

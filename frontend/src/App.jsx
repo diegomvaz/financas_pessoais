@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, Menu, Moon, Sun, Wallet } from 'lucide-react'
 import { api, setProfile } from './api'
 import Dashboard from './pages/Dashboard'
+import Period from './pages/Period'
 import Settings from './pages/Settings'
 import Wealth from './pages/Wealth'
 import { useTheme } from './theme'
@@ -15,6 +16,7 @@ import { cn } from '@/lib/utils'
 const STORAGE_KEY = 'financas.profile'
 const PAGES = [
   { id: 'dashboard', label: 'Painel' },
+  { id: 'period', label: 'Acumulado' },
   { id: 'wealth', label: 'Patrimônio' },
   { id: 'settings', label: 'Conexões' },
 ]
@@ -139,6 +141,7 @@ export default function App() {
       {/* key: remonta as páginas ao trocar de perfil, recarregando os dados */}
       <main key={profile.id} className={cn('mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8')}>
         {page === 'dashboard' && <Dashboard profile={profile} goToSettings={() => setPage('settings')} />}
+        {page === 'period' && <Period profile={profile} />}
         {page === 'wealth' && <Wealth profile={profile} />}
         {page === 'settings' && <Settings profile={profile} />}
       </main>

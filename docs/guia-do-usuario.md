@@ -84,6 +84,33 @@ categoria continua a mesma (pode trocá-la normalmente), e a transação aparece
 página **Patrimônio**, somada na sua categoria. Vale para saídas e para entradas (por
 exemplo, o dinheiro de um empréstimo ou a venda de um carro).
 
+## Acumulado
+
+A página **Acumulado** soma um período inteiro, com as mesmas regras do Painel
+(fatura, transferências entre suas contas, investimentos e extraordinários ficam fora).
+
+- **Período**: um ano com dados (o atual é o padrão), **Últimos 12 meses** ou
+  **Personalizado**. Trocar o ano escolhe o ano inteiro; para só uma parte dele, use
+  **De** e **Até**, que vão de janeiro a dezembro do ano escolhido. No Personalizado,
+  De e Até listam todos os meses com dados, do mais antigo ao atual, e o período pode
+  atravessar anos. Meses depois do atual ficam desabilitados.
+- **Acumulado / Média mensal**: mostra os valores somados no período ou divididos pelo
+  número de meses. A média conta os meses do período a partir do primeiro com dados e
+  até o mês atual, para meses sem histórico ou ainda por vir não puxarem a média para
+  baixo. O número de meses aparece embaixo do título.
+- **Incluir extraordinárias**: desligado (o padrão), as transações marcadas como
+  extraordinárias ficam fora, como no Painel. Ligado, as entradas extraordinárias
+  contam como receita e as saídas como despesa, cada uma na sua categoria, e deixam de
+  ficar esmaecidas na lista.
+
+| Parte | O que mostra |
+|---|---|
+| Receitas, Despesas, Resultado | somados no período (ou por mês), com o outro valor na nota. |
+| Guardado das receitas | o resultado dividido pelas receitas do período, em % |
+| Gráfico | no Acumulado, uma linha com o quanto já entrou e outra com o quanto já saiu desde o início do período (a distância entre elas é o resultado acumulado); na Média mensal, as colunas de cada mês com a média em linhas tracejadas. Em "Tabela", mês a mês com o resultado acumulado, o total e a média |
+| Despesas por categoria | somadas no período (ou por mês). Clique numa categoria para filtrar a lista |
+| Transações | as do período, com a mesma busca, filtros, detalhes e troca de categoria do Painel. Aparecem 200 por vez (um ano tem milhares); **Mostrar mais** e **Mostrar todas** trazem o resto. Busca e filtros procuram no período inteiro |
+
 ## Patrimônio
 
 A página **Patrimônio** mostra os últimos 12 meses (até o mês atual) de outro

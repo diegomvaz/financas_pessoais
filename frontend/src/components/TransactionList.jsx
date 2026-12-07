@@ -2,6 +2,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { categoryPt, dateShort, dayHeader, money } from '../format'
@@ -108,9 +109,12 @@ function useHideTransfers() {
 // `outsideToggle`: interruptor de ocultar o que fica fora dos totais, e essas linhas
 // esmaecidas (a visão mensal). Desligado numa lista só de extraordinários (Patrimônio).
 // `withYear`: a data com o ano (lista de vários meses).
+// `pageSize`: mostra só as primeiras N linhas (já filtradas e ordenadas), com um botão
+// para mostrar mais. Para listas longas (um ano tem milhares): montar todas de uma vez
+// travava a página. Busca, filtros e ordenação continuam valendo para a lista inteira.
 const dayText = (date, withYear) => (withYear ? `${dateShort(date).slice(0, 6)}${date.slice(2, 4)}` : dateShort(date).slice(0, 5))
 export default memo(function TransactionList({ transactions, categories, onChanged, editable = false,
-  filters, onFiltersChange, outsideToggle = true, withYear = false }) {
+  filters, onFiltersChange, outsideToggle = true, withYear = false, pageSize = null }) {
   // Só o layout da tela atual é montado (tabela ou lista do celular): centenas de
   // linhas em dobro deixavam a troca de mês lenta
   const wide = useMediaQuery('(min-width: 768px)')
@@ -165,7 +169,10 @@ export default memo(function TransactionList({ transactions, categories, onChang
     value: <ValueFilter filters={filters} set={set} />,
   }
 
-  const sorted = useMemo(() => sortRows(filtered, sort, BY_KEY), [filtered, sort])
+  const allSorted = useMemo(() => sortRows(filtered, sort, BY_KEY), [filtered, sort])
+  const [limit, setLimit] = useState(pageSize)
+  const sorted = useMemo(() => (limit ? allSorted.slice(0, limit) : allSorted), [allSorted, limit])
+  const hidden = allSorted.length - sorted.length
   const isDefaultSort = isDefault(sort)
   // Só a tabela (telas largas) ordena pelo cabeçalho
   const showResetSort = wide && searched.length > 0 && !isDefaultSort
@@ -297,6 +304,15 @@ export default memo(function TransactionList({ transactions, categories, onChang
               ))}
             </TableBody>
           </Table>
+        </div>
+      )}
+      {hidden > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-2 py-2 text-sm text-muted-foreground">
+          <span>Mostrando {sorted.length} de {allSorted.length}</span>
+          <Button variant="outline" size="sm" onClick={() => setLimit((n) => n + pageSize)}>
+            Mostrar mais {Math.min(pageSize, hidden)}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setLimit(null)}>Mostrar todas</Button>
         </div>
       )}
       {!filtered.length && (

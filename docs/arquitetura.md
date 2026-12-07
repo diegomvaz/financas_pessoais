@@ -231,6 +231,16 @@ pendente cancelada) continua no banco local.
   (`{"extraordinary": true}`). Até a versão 6 do schema era uma categoria
   (`Extraordinary`); a migração 7 transformou essas escolhas em marcações, e as
   transações voltaram à categoria automática.
+- **Acumulado** (`reports.period`, `GET /api/period?from=AAAA-MM&to=AAAA-MM`): os totais
+  de `reports.period_summary` (a mesma conta do resumo do mês, `month_summary`, de
+  `from` a `to`), a série mês a mês (`monthly_series`) e as transações do período.
+  Padrão: de janeiro até o mês atual; `to` depois do mês atual vira o mês atual (só
+  haveria parcelas futuras); no máximo 120 meses. `average_months`, o divisor da média
+  mensal que a tela mostra: os meses do período a partir do primeiro com dados e até o
+  mês atual. Página `Period.jsx`; a média é calculada no frontend (total ÷
+  `average_months`). Com `extraordinary=1`, as extraordinárias contam nos totais, nas
+  categorias e na série (`with_extraordinary` em `period_summary` e `monthly_series`);
+  `summary.extraordinary` continua trazendo o saldo delas à parte.
 - **Patrimônio** (`reports.wealth`, `GET /api/wealth?month=AAAA-MM`): os 12 meses
   até o mês pedido (padrão: o atual). Por mês: `income` e `expenses` da visão mensal
   (receitas do mês), `income_avg` (a média de 12 meses do painel, de `monthly_series`;

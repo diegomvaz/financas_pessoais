@@ -411,6 +411,59 @@ def test_wealth_checks_profile(client):
     assert w["extraordinary"] == [] and w["series"][-1]["free"] == 5000.0 - 480.0 - 1500.0
 
 
+def test_period_accumulates_months(client):
+    p = get(client, "/api/period?from=2026-01&to=2026-11", "demo").json
+    nov = get(client, "/api/dashboard?month=2026-11", "demo").json["summary"]
+    txs = get(client, "/api/transactions?month=2026-11", "demo").json["transactions"]
+    assert (p["from"], p["to"]) == ("2026-01", "2026-11")
+    # só novembro tem transações: o acumulado é o de novembro
+    assert p["summary"]["income"] == nov["income"] == 5000.0
+    assert p["summary"]["expenses"] == nov["expenses"] == 480.0
+    assert p["summary"]["categories"] == nov["categories"]
+    assert [s["month"] for s in p["series"]][0] == "2026-01" and len(p["series"]) == 11
+    assert len(p["transactions"]) == len(txs)
+    # a média começa no primeiro mês com dados, não em janeiro
+    assert p["average_months"] == 1
+
+
+def test_period_can_count_extraordinary(client):
+    tx_id = f"acc-{PERSONAL_ITEM}-2"  # mercado de 300 na conta
+    path = f"/api/transactions/{tx_id}/extraordinary"
+    base = "/api/period?from=2026-11&to=2026-11"
+    before = get(client, base, "pessoal").json["summary"]
+    assert put(client, path, "pessoal", {"extraordinary": True}).status_code == 200
+    try:
+        out = get(client, base, "pessoal").json
+        assert out["with_extraordinary"] is False
+        assert out["summary"]["expenses"] == before["expenses"] - 300.0
+        with_extra = get(client, base + "&extraordinary=1", "pessoal").json
+        assert with_extra["with_extraordinary"] is True
+        # conta de novo como despesa, na categoria dela, e o saldo continua à parte
+        assert with_extra["summary"]["expenses"] == before["expenses"]
+        assert with_extra["summary"]["categories"] == before["categories"]
+        assert with_extra["summary"]["extraordinary"] == 300.0
+        assert with_extra["series"][-1]["expenses"] == before["expenses"]
+    finally:
+        put(client, path, "pessoal", {"extraordinary": False})
+
+
+def test_period_average_months_and_validation(client):
+    from datetime import date
+    from financas import reports
+    assert reports.months_between("2025-11", "2026-02") == 4
+    assert reports.months_between("2026-03", "2026-02") == 0
+    conn = db.connect()
+    try:
+        # o fim no futuro conta só até o mês atual
+        p = reports.period(conn, "demo", "2026-11", "2027-03", today=date(2027, 1, 15))
+        assert p["average_months"] == 3  # nov, dez e jan
+    finally:
+        conn.close()
+    assert get(client, "/api/period?from=2026-11&to=2026-01", "demo").status_code == 400
+    assert get(client, "/api/period?from=2026-13", "demo").status_code == 400
+    assert get(client, "/api/period", "outro").status_code == 404
+
+
 def test_wealth_brings_income_average_like_dashboard(client):
     w = get(client, "/api/wealth?month=2026-11", "pessoal").json["series"]
     d = get(client, "/api/dashboard?month=2026-11", "pessoal").json["series"]

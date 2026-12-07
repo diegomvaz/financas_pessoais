@@ -257,6 +257,28 @@ def dashboard():
     }
 
 
+@app.get("/api/period")
+@with_profile
+def period():
+    """Visão acumulada de um período (`from` e `to`, AAAA-MM, inclusive). Padrão: de
+    janeiro até o mês atual. Meses depois do atual ficam de fora (só teriam parcelas
+    futuras do cartão)."""
+    conn, pid = get_db(), g.profile.id
+    current = date.today().strftime("%Y-%m")
+    start = request.args.get("from") or f"{current[:4]}-01"
+    end = request.args.get("to") or current
+    if not (MONTH_RE.match(start) and MONTH_RE.match(end)):
+        raise ApiError("Período inválido (use AAAA-MM)")
+    end = min(end, current)
+    if start > end:
+        raise ApiError("O início do período deve vir antes do fim")
+    if reports.months_between(start, end) > 120:
+        raise ApiError("Período longo demais (máximo de 10 anos)")
+    with_extraordinary = request.args.get("extraordinary") == "1"  # as extraordinárias contam nos totais
+    return {"months": reports.available_months(conn, pid),
+            **reports.period(conn, pid, start, end, with_extraordinary=with_extraordinary)}
+
+
 @app.get("/api/wealth")
 @with_profile
 def wealth():

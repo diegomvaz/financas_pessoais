@@ -21,6 +21,9 @@ Tailscale ([deploy](docs/deploy.md#conta-pessoal-só-pela-rede-tailscale)).
 - Painel: saldo em contas, receitas e despesas do mês, evolução de 6 meses (receitas
   pela média de 12 meses ou as do mês),
   despesas por categoria (clique para filtrar a lista), contas e transações; tema claro e escuro; feito também para celular, onde pode ser instalado na tela inicial e abre como app, sem a barra do navegador
+- Acumulado: receitas, despesas, resultado e despesas por categoria somados num período
+  (um ano, parte dele, os últimos 12 meses ou um período personalizado), ou pela média mensal
+  do período, com o gráfico do acumulado e as transações do período
 - Totais sem dupla contagem: pagamento de fatura, transferências entre suas contas
   e investimentos ficam fora de receitas e despesas
 - Patrimônio: o patrimônio de hoje (investimentos + contas) com a composição por
@@ -92,7 +95,7 @@ financas/            backend (pacote Python)
   backup.py          cópia consistente do banco (CLI)
   pluggy.py          cliente da API da Pluggy
 frontend/            React (Vite) + nginx
-  src/pages/         Painel, Patrimônio e Conexões
+  src/pages/         Painel, Acumulado, Patrimônio e Conexões
   src/components/    gráficos, lista de transações etc.; ui/ = componentes do shadcn (gerados)
   src/*.js           funções puras (formatação, ordenação, filtros) e hooks (tema, media query)
   nginx/             configuração do nginx (proxy /api)
