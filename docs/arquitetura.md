@@ -301,8 +301,9 @@ gerados pela CLI do shadcn; o lint os ignora). O tema claro/escuro usa o atribut
   quando os dados mudam.
 - **Detalhes da transação** (`TransactionDetail.jsx`): clicar numa linha (ou na
   descrição, pelo teclado) abre um modal que busca `GET /api/transactions/<id>`. O
-  modal empilha uma entrada no histórico (`back.js`), então o botão voltar do celular
-  fecha o modal em vez de sair do app. A resposta traz os campos da lista, o JSON completo da Pluggy (`raw`), a conexão, a
+  botão voltar do celular fecha o modal em vez de sair do app (`back.js`): pelo
+  `CloseWatcher` onde existe (Chrome no Android), sem navegar no histórico e sem a
+  animação de página deslizando; nos outros navegadores, por uma entrada no histórico. A resposta traz os campos da lista, o JSON completo da Pluggy (`raw`), a conexão, a
   regra que deu a categoria (`rule`, de `rules.applied_rule`) e a outra ponta de uma
   transferência ou pagamento de fatura (`pair`). Numa compra parcelada, `installments`
   traz o valor total: a Pluggy não o manda, então é a soma das parcelas da mesma compra
