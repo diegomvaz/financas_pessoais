@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components
 import { cn } from '@/lib/utils'
 import { categoryPt, dateShort, dayHeader, money } from '../format'
 import { DEFAULT_SORT, isDefault, nextSort, sortRows } from '../sort'
-import { CLEAR, applyFilters, anyActive, isActive, optionsOf } from '../filters'
+import { CLEAR, applyFilters, anyActive, isActive, monthOptions, optionsOf } from '../filters'
 import {
   DateFilter, DescriptionFilter, FilterButton, FilterChips, ListFilterSection, ValueFilter,
 } from './ColumnFilters'
@@ -157,10 +157,12 @@ export default memo(function TransactionList({ transactions, categories, onChang
   // Opções das listas: do mês inteiro, para não sumirem ao filtrar
   const categoryOptions = useMemo(() => optionsOf(transactions, (t) => label(t).category), [transactions])
   const accountOptions = useMemo(() => optionsOf(transactions, (t) => label(t).account), [transactions])
+  // Vários meses: a data se filtra por mês e por intervalo de datas, e não por dia do mês
+  const months = useMemo(() => (withYear ? monthOptions(transactions) : undefined), [transactions, withYear])
 
   // Conteúdo do filtro de cada coluna (no cabeçalho e no botão "Filtros" do celular)
   const sections = {
-    date: <DateFilter filters={filters} set={set} />,
+    date: <DateFilter filters={filters} set={set} months={months} />,
     description: <DescriptionFilter filters={filters} set={set} />,
     category: <ListFilterSection options={categoryOptions} selected={filters.categories}
       onChange={(categories) => set({ categories })} />,

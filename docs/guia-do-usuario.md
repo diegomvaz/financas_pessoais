@@ -151,8 +151,11 @@ os vizinhos do mês atual ficam guardados, então abrem na hora.
   ordenar por mais de uma. "Voltar à ordem por data" desfaz. No celular, use o
   botão de ordenar (setas) ao lado de **Filtros**: fora da ordem por data, a lista
   deixa de ser agrupada por dia e mostra a data em cada linha.
-- **Filtrar**: o funil de cada coluna filtra por dias, trecho da descrição,
-  categorias, contas ou valor (entradas, saídas, mínimo e máximo). No celular, os
+- **Filtrar**: o funil de cada coluna filtra por data, trecho da descrição,
+  categorias, contas ou valor (entradas, saídas, mínimo e máximo). A data, na visão
+  Mensal, vai por dias do mês; nas listas de vários meses (Acumulado e Patrimônio),
+  pelos meses marcados e por um intervalo de datas (De, Até). Trocar o período do
+  Acumulado limpa o filtro de data. No celular, os
   filtros ficam no botão **Filtros**, e a busca, os filtros e a ordenação ficam fixos no topo
   ao rolar a lista. Os filtros ativos aparecem como etiquetas acima
   da lista.

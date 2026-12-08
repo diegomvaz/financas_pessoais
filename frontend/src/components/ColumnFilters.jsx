@@ -6,7 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { money } from '../format'
+import { dateShort, money, monthShort } from '../format'
 import { CLEAR, EMPTY_FILTERS, isActive } from '../filters'
 
 // Peças dos filtros por coluna. Cada seção recebe `filters` e `set(parcial)`.
@@ -39,8 +39,33 @@ export function FilterButton({ label, active, onClear, onOpenChange, children, a
   )
 }
 
-export function DateFilter({ filters, set }) {
+/**
+ * Data. Numa lista de um mês só, por dia do mês; com `months` (as opções de
+ * `monthOptions`, numa lista de vários meses), pelos meses marcados e por um
+ * intervalo de datas, limitado aos meses da lista.
+ */
+export function DateFilter({ filters, set, months }) {
   const day = (v) => v.replace(/\D/g, '').slice(0, 2)
+  if (months) {
+    const first = months[0]?.value
+    const last = months.at(-1)?.value
+    const [y, m] = (last ?? '').split('-').map(Number)
+    const lastDay = last && `${last}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`
+    return (
+      <div className="space-y-3">
+        <ListFilterSection options={months} selected={filters.months} format={monthShort}
+          onChange={(months) => set({ months })} none="Nada marcado = todos os meses." />
+        <div className="grid grid-cols-[auto_1fr] items-center gap-2 text-sm">
+          <span className="text-muted-foreground">De</span>
+          <Input type="date" value={filters.dateFrom} min={first && `${first}-01`} max={filters.dateTo || lastDay}
+            onChange={(e) => set({ dateFrom: e.target.value })} aria-label="Data inicial" />
+          <span className="text-muted-foreground">Até</span>
+          <Input type="date" value={filters.dateTo} min={filters.dateFrom || (first && `${first}-01`)} max={lastDay}
+            onChange={(e) => set({ dateTo: e.target.value })} aria-label="Data final" />
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="flex items-center gap-2 text-sm">
       <span className="text-muted-foreground">Do dia</span>
@@ -62,11 +87,11 @@ export function DescriptionFilter({ filters, set }) {
   )
 }
 
-/** Lista de opções com caixas de marcar (categorias, contas). */
-export function ListFilterSection({ options, selected, onChange }) {
+/** Lista de opções com caixas de marcar (categorias, contas, meses). `format`: o texto de cada valor. */
+export function ListFilterSection({ options, selected, onChange, format = (v) => v, none = 'Nada marcado = todas.' }) {
   const [q, setQ] = useState('')
   const chosen = new Set(selected)
-  const shown = q ? options.filter((o) => o.value.toLowerCase().includes(q.toLowerCase())) : options
+  const shown = q ? options.filter((o) => format(o.value).toLowerCase().includes(q.toLowerCase())) : options
   const toggle = (value) => onChange(chosen.has(value) ? selected.filter((v) => v !== value) : [...selected, value])
   return (
     <div className="space-y-2">
@@ -78,14 +103,14 @@ export function ListFilterSection({ options, selected, onChange }) {
           <li key={o.value}>
             <label className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted">
               <Checkbox checked={chosen.has(o.value)} onCheckedChange={() => toggle(o.value)} />
-              <span className="flex-1 truncate">{o.value}</span>
+              <span className="flex-1 truncate">{format(o.value)}</span>
               <span className="text-xs text-muted-foreground tabular">{o.count}</span>
             </label>
           </li>
         ))}
         {!shown.length && <li className="px-1.5 py-1 text-sm text-muted-foreground">Nada encontrado.</li>}
       </ul>
-      <p className="text-xs text-muted-foreground">Nada marcado = todas.</p>
+      <p className="text-xs text-muted-foreground">{none}</p>
     </div>
   )
 }
@@ -123,7 +148,15 @@ const NAMES = { description: 'Descrição', category: 'Categoria', account: 'Con
 function chipText(key, f, names = NAMES) {
   const list = (items) => (items.length <= 2 ? items.join(', ') : `${items.slice(0, 2).join(', ')} +${items.length - 2}`)
   switch (key) {
-    case 'date': return `Dias ${f.dayFrom || '1'}–${f.dayTo || '31'}`
+    case 'date': {
+      const parts = []
+      if (f.dayFrom || f.dayTo) parts.push(`dias ${f.dayFrom || '1'}–${f.dayTo || '31'}`)
+      if (f.months.length) parts.push(list([...f.months].sort().map(monthShort)))
+      if (f.dateFrom && f.dateTo) parts.push(`${dateShort(f.dateFrom)} a ${dateShort(f.dateTo)}`)
+      else if (f.dateFrom) parts.push(`desde ${dateShort(f.dateFrom)}`)
+      else if (f.dateTo) parts.push(`até ${dateShort(f.dateTo)}`)
+      return `Data: ${parts.join(', ')}`
+    }
     case 'description': return `${names.description} contém “${f.description.trim()}”`
     case 'category': return `${names.category}: ${list(f.categories)}`
     case 'account': return `${names.account}: ${list(f.accounts)}`

@@ -5,7 +5,7 @@ import CategoryBars from '../components/CategoryBars'
 import PeriodChart from '../components/PeriodChart'
 import Stat from '../components/Stat'
 import TransactionList from '../components/TransactionList'
-import { EMPTY_FILTERS } from '../filters'
+import { CLEAR, EMPTY_FILTERS } from '../filters'
 import { money, monthShort, monthTitle } from '../format'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -114,7 +114,9 @@ export default function Period({ profile }) {
           </p>
         </div>
         {/* o seletor mostra na hora o período pedido, antes de os dados chegarem */}
-        <PeriodPicker months={data.months} value={range ?? { from: data.from, to: data.to }} onChange={setRange} />
+        {/* outro período: o filtro de data da lista (meses, datas) era do anterior */}
+        <PeriodPicker months={data.months} value={range ?? { from: data.from, to: data.to }}
+          onChange={(r) => { setRange(r); setFilters((f) => ({ ...f, ...CLEAR.date })) }} />
       </div>
 
       <div aria-busy={loading || undefined}

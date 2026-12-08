@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { investmentSubtype, money } from '../format'
-import { CLEAR, EMPTY_FILTERS, anyActive, applyFilters, isActive, optionsOf } from '../filters'
+import { CLEAR, EMPTY_FILTERS, anyActive, applyFilters, isActive, monthOptions, optionsOf } from '../filters'
 import { DEFAULT_SORT, isDefault, nextSort, sortRows } from '../sort'
 import { useMediaQuery } from '../media'
 import {
@@ -82,8 +82,10 @@ export default function InvestmentMovements({ movements, selected, onClear }) {
   // Opções das listas: de todas as movimentações, para não sumirem ao filtrar
   const typeOptions = useMemo(() => optionsOf(rows, (m) => label(m).category), [rows])
   const institutionOptions = useMemo(() => optionsOf(rows, (m) => label(m).account), [rows])
+  // 12 meses: a data se filtra por mês e por intervalo de datas, e não por dia do mês
+  const months = useMemo(() => monthOptions(rows), [rows])
   const sections = {
-    date: <DateFilter filters={filters} set={set} />,
+    date: <DateFilter filters={filters} set={set} months={months} />,
     description: <DescriptionFilter filters={filters} set={set} />,
     category: <ListFilterSection options={typeOptions} selected={filters.categories}
       onChange={(categories) => set({ categories })} />,
