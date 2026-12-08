@@ -107,7 +107,7 @@ A página **Acumulado** soma um período inteiro, com as mesmas regras da visão
 |---|---|
 | Receitas, Despesas, Resultado | somados no período (ou por mês), com o outro valor na nota. |
 | Guardado das receitas | o resultado dividido pelas receitas do período, em % |
-| Gráfico | no Acumulado, uma linha com o quanto já entrou, outra com o quanto já saiu desde o início do período e a do resultado acumulado até cada mês; na Média mensal, as colunas de cada mês, o resultado de cada mês (sem acumular) numa linha com pontos e a média de receitas e despesas em linhas tracejadas. Em "Tabela", mês a mês com o resultado acumulado, o total e a média |
+| Gráfico | o mesmo no Acumulado e na Média mensal: as despesas de cada mês em colunas e uma linha com o resultado acumulado (receitas − despesas desde o início do período) até cada mês, numa escala própria (os valores vêm escritos nos pontos). Em "Tabela", mês a mês com o resultado acumulado, o total e a média |
 | Despesas por categoria | somadas no período (ou por mês). Clique numa categoria para filtrar a lista |
 | Transações | as do período, com a mesma busca, filtros, detalhes e troca de categoria da visão Mensal. Aparecem 200 por vez (um ano tem milhares); **Mostrar mais** e **Mostrar todas** trazem o resto. Busca e filtros procuram no período inteiro |
 

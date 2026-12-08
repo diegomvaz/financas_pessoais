@@ -152,10 +152,9 @@ export default function Period({ profile }) {
         <section className="grid gap-4 lg:grid-cols-5">
           <Card className="lg:col-span-3">
             <CardHeader>
-              <CardTitle>{avg ? 'Receitas e despesas por mês' : 'Receitas e despesas acumuladas'}</CardTitle>
+              <CardTitle>Despesas e resultado acumulado</CardTitle>
               <CardDescription>
-                {avg ? 'Cada mês do período, com o resultado do mês; tracejado: a média mensal'
-                  : 'Quanto já entrou e saiu desde o início do período, e o resultado acumulado'}
+                As despesas de cada mês e o resultado acumulado desde o início do período
               </CardDescription>
               <CardAction>
                 <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
@@ -163,8 +162,7 @@ export default function Period({ profile }) {
             </CardHeader>
             <CardContent>
               {table ? <MonthsTable series={data.series} summary={summary} months={n} />
-                : <PeriodChart series={data.series} mode={mode}
-                    average={{ income: summary.income / n, expenses: summary.expenses / n }} />}
+                : <PeriodChart series={data.series} />}
             </CardContent>
           </Card>
           <Card className="lg:col-span-2">
