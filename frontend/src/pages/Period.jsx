@@ -141,7 +141,8 @@ export default function Period({ profile }) {
             value={money(expenses)} note={avgNote(summary.expenses)} />
           <Stat icon={Scale} label={avg ? 'Resultado por mês' : 'Resultado'} value={signed(result)}
             valueClass={result >= 0 ? 'text-positive' : 'text-negative'}
-            note="receitas − despesas" />
+            note={avg ? `${signed(summary.income - summary.expenses)} no período`
+              : `média de ${signed((summary.income - summary.expenses) / n)} por mês`} />
           <Stat icon={PiggyBank} iconClass="text-[var(--saved)]" label="Guardado das receitas"
             value={savingRate == null ? '—' : `${savingRate}%`}
             valueClass={savingRate != null && savingRate < 0 ? 'text-negative' : undefined}
