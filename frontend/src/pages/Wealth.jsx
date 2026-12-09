@@ -93,8 +93,11 @@ export default function Wealth({ profile }) {
     </Tabs>
   )
   const first = series[0].month
-  const saved = sum(series, 'result')
-  const extra = sum(series, 'extraordinary')
+  // Cards do topo pelas receitas reais (data.series), qualquer que seja o alternante do
+  // gráfico: o economizado bate com o resultado do Acumulado nos mesmos 12 meses (sem as
+  // extraordinárias) e o resultado do ano, com elas
+  const saved = sum(data.series, 'result')
+  const extra = sum(data.series, 'extraordinary')
   const net = data.netWorth
 
   return (
@@ -119,7 +122,7 @@ export default function Wealth({ profile }) {
           </>} />
         <Stat icon={PiggyBank} iconClass="text-[var(--saved)]" label="Economizado" value={signed(saved)}
           valueClass={saved >= 0 ? 'text-positive' : 'text-negative'}
-          note={avgIncome ? 'média de receitas − despesas da visão mensal' : 'receitas − despesas da visão mensal'} />
+          note="receitas − despesas, sem as extraordinárias" />
         <Stat icon={Sparkles} iconClass="text-[var(--extraordinary)]" label="Extraordinário" value={signed(-extra)}
           valueClass={extra > 0 ? 'text-negative' : 'text-positive'}  // extra = saídas − entradas
           note={extra >= 0 ? 'saídas − entradas extraordinárias' : 'entrou mais do que saiu'} />

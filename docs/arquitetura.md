@@ -245,7 +245,9 @@ pendente cancelada) continua no banco local.
   até o mês pedido (padrão: o atual). Por mês: `income` e `expenses` da visão mensal
   (receitas do mês), `income_avg` (a média de 12 meses do painel, de `monthly_series`;
   com o alternante "Média 12 meses", a tela troca `income` por ela e recalcula `result`
-  e `free`, em `frontend/src/incomeMode.js`, para o economizado ser o resultado do painel), `result` = receitas − despesas, `invested`
+  e `free` no gráfico e na tabela, em `frontend/src/incomeMode.js`, para cada mês ter o
+  resultado do painel; os cards do topo somam sempre a série com as receitas do mês, e
+  batem com o Acumulado), `result` = receitas − despesas, `invested`
   (aplicado − resgatado), `extraordinary` (saídas − entradas) e `free` = result −
   invested − extraordinary, a sobra em conta, e `net_worth`, o patrimônio no fim do
   mês: o de hoje (`netWorth.total`) no mês atual, a última foto do mês (`snapshots`)
