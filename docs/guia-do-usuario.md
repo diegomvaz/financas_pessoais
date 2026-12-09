@@ -215,6 +215,9 @@ O que acontece com cada lançamento do arquivo:
   Fica só como divergência, fora dos totais.
 - **Só na Pluggy**: veio pela Pluggy nessa fatura, mas não está no arquivo.
 
+A tabela da conferência tem a busca, a ordenação (Ctrl+clique para várias colunas) e os
+filtros por data, descrição e valor das outras listas, além das abas por situação.
+
 Os totais da conferência somam os gastos da fatura menos os estornos e créditos, sem o
 pagamento da fatura anterior. Remover uma fatura importada (lixeira) tira também as
 provisórias dela. Os arquivos ficam só no banco local; a pasta do projeto ignora `*.ofx`.

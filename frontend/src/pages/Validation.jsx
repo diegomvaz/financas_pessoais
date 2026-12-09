@@ -2,29 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, CheckCheck, Clock, FileUp, Trash2 } from 'lucide-react'
 import { api } from '../api'
 import ConfirmDialog from '../components/ConfirmDialog'
+import StatementRows from '../components/StatementRows'
 import Stat from '../components/Stat'
 import { billMonth } from '../details'
 import { dateShort, money } from '../format'
-import { useMediaQuery } from '../media'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 
-// Situação de cada linha da conferência (financas/statements.py)
-const STATUS = {
-  ok: { label: 'conferida', variant: 'secondary', hint: 'Está no arquivo e na Pluggy, com o mesmo valor' },
-  diff: { label: 'valor diferente', variant: 'destructive', hint: 'Está nos dois, mas o valor não é o mesmo' },
-  provisional: { label: 'provisória', variant: 'default',
-    hint: 'A Pluggy ainda não trouxe: virou uma transação provisória, que conta nos totais até ela chegar' },
-  only_file: { label: 'só no arquivo', variant: 'destructive',
-    hint: 'Está no arquivo, mas não na Pluggy, que já trouxe compras de depois dessa data. Não conta nos totais' },
-  only_api: { label: 'só na Pluggy', variant: 'destructive', hint: 'Veio pela Pluggy nesta fatura, mas não está no arquivo' },
-}
 const DIVERGENT = ['diff', 'only_file', 'only_api']
 const FILTERS = [
   { id: 'divergent', label: 'Divergências', match: (s) => DIVERGENT.includes(s) },
@@ -38,7 +27,6 @@ const shortBill = (ym) => {
   return text ? text[0].toUpperCase() + text.slice(1) : ym
 }
 // Valor do ponto de vista do bolso: negativo = gasto
-const flowText = (v) => (v == null ? '—' : `${v > 0 ? '+' : '−'} ${money(Math.abs(v))}`)
 const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''} ${money(Math.abs(v))}`.trim()
 
 // O arquivo vem do app do banco em UTF-8 ou no Windows-1252 que o cabeçalho do OFX declara
@@ -252,7 +240,6 @@ function Comparison({ account_id, bill }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState(null)
-  const wide = useMediaQuery('(min-width: 768px)')
 
   useEffect(() => {
     let live = true
@@ -292,7 +279,9 @@ function Comparison({ account_id, bill }) {
           note={`${provisional.length} ${provisional.length === 1 ? 'lançamento' : 'lançamentos'} que a Pluggy ainda não trouxe`} />
       </div>
 
-      <Card>
+      {/* overflow-clip, não o overflow-hidden do card: com ele, o cabeçalho fixo da tabela
+          valeria só dentro do card */}
+      <Card className="overflow-clip">
         <CardHeader>
           <CardTitle>Lançamentos</CardTitle>
           <CardDescription>
@@ -315,77 +304,10 @@ function Comparison({ account_id, bill }) {
           </Tabs>
           {!rows.length
             ? <p className="py-6 text-center text-sm text-muted-foreground">Nada aqui.</p>
-            : wide ? <RowsTable rows={rows} /> : <RowsList rows={rows} />}
+            : <StatementRows rows={rows} />}
         </CardContent>
       </Card>
     </section>
-  )
-}
-
-function StatusBadge({ status }) {
-  const s = STATUS[status]
-  return <Badge variant={s.variant} className="font-normal" title={s.hint}>{s.label}</Badge>
-}
-
-const rowKey = (r) => r.file?.key ?? r.api.id
-const rowDate = (r) => (r.file ?? r.api).date
-// Mesma descrição dos dois lados (sem diferenciar maiúsculas e o "Parcela"): mostra uma só
-const sameText = (a, b) => (a ?? '').toLowerCase().replace(/\s*-\s*parcela\s*/, ' ') === (b ?? '').toLowerCase()
-
-function RowsTable({ rows }) {
-  return (
-    <Table className="table-fixed">
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-24">Data</TableHead>
-          <TableHead>No arquivo</TableHead>
-          <TableHead>Na Pluggy</TableHead>
-          <TableHead className="w-32 text-right">Arquivo</TableHead>
-          <TableHead className="w-32 text-right">Pluggy</TableHead>
-          <TableHead className="w-36">Situação</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((r) => (
-          <TableRow key={rowKey(r)}>
-            <TableCell className="tabular text-muted-foreground">{dateShort(rowDate(r))}</TableCell>
-            <TableCell className="truncate" title={r.file?.description}>{r.file?.description ?? '—'}</TableCell>
-            <TableCell className="truncate text-muted-foreground" title={r.api?.description}>
-              {r.api ? <>
-                {sameText(r.file?.description, r.api.description) ? 'mesma descrição' : r.api.description}
-                {r.file && r.api.date !== r.file.date && <span className="tabular"> · {dateShort(r.api.date)}</span>}
-              </> : '—'}
-            </TableCell>
-            <TableCell className="tabular text-right">{flowText(r.file?.amount)}</TableCell>
-            <TableCell className={cn('tabular text-right', r.status === 'diff' && 'font-medium text-negative')}>
-              {flowText(r.api?.flow)}
-            </TableCell>
-            <TableCell><StatusBadge status={r.status} /></TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  )
-}
-
-function RowsList({ rows }) {
-  return (
-    <ul className="divide-y">
-      {rows.map((r) => (
-        <li key={rowKey(r)} className="flex items-start justify-between gap-3 py-2.5">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{(r.file ?? r.api).description}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              <span className="tabular">{dateShort(rowDate(r))}</span>
-              {r.status === 'diff' && <> · Pluggy <span className="tabular text-negative">{flowText(r.api.flow)}</span></>}
-              {r.file && r.api && !sameText(r.file.description, r.api.description) && <> · Pluggy: {r.api.description}</>}
-            </p>
-            <div className="mt-1"><StatusBadge status={r.status} /></div>
-          </div>
-          <span className="tabular text-sm font-medium whitespace-nowrap">{flowText(r.file?.amount ?? r.api.flow)}</span>
-        </li>
-      ))}
-    </ul>
   )
 }
 

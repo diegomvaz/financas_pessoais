@@ -343,7 +343,9 @@ Validação (`Validation.jsx`) importa esses arquivos (`financas/statements.py`)
 - **Consulta**: `GET /api/statements` (os cartões do perfil e as faturas com as contagens
   e os totais), `GET /api/statements/<conta>/<AAAA-MM>` (as linhas da conferência) e
   `DELETE` na mesma rota, que tira a fatura e as provisórias dela. Os totais somam os
-  gastos menos estornos e créditos, sem o pagamento da fatura anterior.
+  gastos menos estornos e créditos, sem o pagamento da fatura anterior. Na tela, as linhas
+  (`StatementRows.jsx`) têm a busca, a ordenação e os filtros de data, descrição (as duas)
+  e valor da tabela de transações, e o cabeçalho fixo.
 
 ## Frontend
 
