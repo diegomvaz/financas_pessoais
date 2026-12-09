@@ -162,13 +162,19 @@ export default function Dashboard({ profile, goToSettings }) {
         </p>
       )}
 
-      {/* Dados do mês: esmaecem enquanto o próximo mês carrega */}
-      <div className="flex items-center gap-2" title="Valores grandes e pontuais (carro, imóvel, empréstimo): ligado, as entradas contam como receita e as saídas como despesa">
-        <Switch id="month-with-extraordinary" size="sm" checked={withExtra} onCheckedChange={setWithExtra} />
-        <Label htmlFor="month-with-extraordinary" className="cursor-pointer text-sm font-normal text-muted-foreground">
-          Incluir extraordinárias
-        </Label>
+      {/* Receitas (média 12 meses ou do mês) e extraordinárias, como no Acumulado: no
+          celular, um embaixo do outro, com o interruptor em cima; nas telas largas, lado a lado */}
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
+        <IncomeModeTabs value={incomeMode} onChange={setIncomeMode} className="mt-0" />
+        <div className="order-first flex items-center gap-2 sm:order-none" title="Valores grandes e pontuais (carro, imóvel, empréstimo): ligado, as entradas contam como receita e as saídas como despesa">
+          <Switch id="month-with-extraordinary" size="sm" checked={withExtra} onCheckedChange={setWithExtra} />
+          <Label htmlFor="month-with-extraordinary" className="cursor-pointer text-sm font-normal text-muted-foreground">
+            Incluir extraordinárias
+          </Label>
+        </div>
       </div>
+
+      {/* Dados do mês: esmaecem enquanto o próximo mês carrega */}
 
       <div aria-busy={loading || undefined}
         className={cn('space-y-6 transition-opacity duration-200', loading && 'pointer-events-none opacity-50')}>
@@ -192,7 +198,7 @@ export default function Dashboard({ profile, goToSettings }) {
       {/* Gráfico e categorias */}
       <section className="grid gap-4 lg:grid-cols-5">
         <ChartCard series={series} selected={data.month} incomeMode={incomeMode}
-          onIncomeModeChange={setIncomeMode} categories={txFilters.categories} />
+          categories={txFilters.categories} />
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Despesas por categoria</CardTitle>
@@ -299,7 +305,7 @@ function Delta({ now, before, month }) {
 // 12 meses numa linha tracejada. A API manda 12 meses: todos nas telas largas, os 6 últimos
 // no celular (a média é sempre dos 12). `categories`: as categorias filtradas na lista
 // (rótulos); com alguma, o gráfico mostra só as despesas delas, sem o alternador.
-const ChartCard = memo(function ChartCard({ series: all, selected, incomeMode, onIncomeModeChange, categories }) {
+const ChartCard = memo(function ChartCard({ series: all, selected, incomeMode, categories }) {
   const [kind, setKind] = useState('expenses')  // 'expenses' ou 'result'
   const wide = useMediaQuery('(min-width: 768px)')
   const avgIncome = incomeMode === 'avg'
@@ -322,17 +328,15 @@ const ChartCard = memo(function ChartCard({ series: all, selected, incomeMode, o
     <Card className="lg:col-span-3">
       <CardHeader>
         <CardTitle>{label}</CardTitle>
-        {/* alternadores à direita do título: no celular, o das receitas embaixo do outro;
-            nas telas largas, ao lado dele (à esquerda) */}
+        {/* as receitas do resultado seguem o alternador acima dos cards (Média 12 meses / Do mês) */}
         {!filtered && (
-          <CardAction className="flex flex-col items-end gap-2 md:flex-row-reverse md:items-center">
+          <CardAction>
             <Tabs value={kind} onValueChange={setKind}>
               <TabsList aria-label="O que mostrar no gráfico">
                 <TabsTrigger value="expenses">Despesas</TabsTrigger>
                 <TabsTrigger value="result">Resultado</TabsTrigger>
               </TabsList>
             </Tabs>
-            {result && <IncomeModeTabs value={incomeMode} onChange={onIncomeModeChange} className="mt-0" />}
           </CardAction>
         )}
       </CardHeader>
