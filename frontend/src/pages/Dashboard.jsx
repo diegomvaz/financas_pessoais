@@ -362,7 +362,7 @@ const ChartCard = memo(function ChartCard({ series: raw, selected, onSelect, inc
             </TableBody>
           </Table>
         ) : (
-          <MonthlyChart series={byCategory} selected={selected} onSelect={onSelect} expensesLabel={`Despesas em ${categoryText}`} />
+          <MonthlyChart series={byCategory} selected={selected} expensesLabel={`Despesas em ${categoryText}`} />
         )) : table ? (
           <Table>
             <TableHeader>
@@ -388,7 +388,7 @@ const ChartCard = memo(function ChartCard({ series: raw, selected, onSelect, inc
             </TableBody>
           </Table>
         ) : (
-          <MonthlyChart series={series} selected={selected} onSelect={onSelect} incomeLabel={incomeLabel} />
+          <MonthlyChart series={series} selected={selected} incomeLabel={incomeLabel} />
         )}
       </CardContent>
     </Card>

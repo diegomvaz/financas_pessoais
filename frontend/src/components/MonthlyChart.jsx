@@ -5,8 +5,8 @@ import { axisMoney, money, monthShort, monthTitle } from '../format'
 // Resultado x despesas por mês (colunas agrupadas). O resultado é receitas − despesas,
 // com as receitas que a série trouxer (a média de 12 meses ou as do mês) e pode ser
 // negativo (a coluna desce do zero). Cores da paleta validada: --saved (o resultado,
-// como no Acumulado e no Patrimônio) e --expense, que já trocam com o tema. Clicar num
-// mês abre o mês. Com `expensesLabel` (uma categoria filtrada), só as despesas, com esse nome.
+// como no Acumulado e no Patrimônio) e --expense, que já trocam com o tema. O mês
+// escolhido fica em destaque no eixo (`selected`). Com `expensesLabel` (uma categoria filtrada), só as despesas, com esse nome.
 const baseConfig = {
   result: { label: 'Resultado', color: 'var(--saved)' },
   expenses: { label: 'Despesas', color: 'var(--expense)' },
@@ -32,7 +32,7 @@ function BarLabel({ x, y, width, height, value, format, fill }) {
 
 // `incomeLabel`: nome das receitas na dica (ex.: "Receitas (média 12 meses)")
 // `expensesLabel`: só as despesas (a série traz só `month` e `expenses`), com esse nome
-export default function MonthlyChart({ series, selected, onSelect, incomeLabel = 'Receitas', expensesLabel }) {
+export default function MonthlyChart({ series, selected, incomeLabel = 'Receitas', expensesLabel }) {
   const only = !!expensesLabel
   const data = only ? series : series.map((s) => ({ ...s, result: s.income - s.expenses }))
   const max = Math.max(0, ...data.flatMap((s) => [only ? 0 : Math.abs(s.result), s.expenses]))
@@ -45,8 +45,6 @@ export default function MonthlyChart({ series, selected, onSelect, incomeLabel =
         data={data}
         barGap={6}
         margin={{ top: 20, right: 0, left: 0, bottom: 0 }}
-        onClick={(state) => state?.activeLabel && onSelect?.(state.activeLabel)}
-        className="cursor-pointer"
         accessibilityLayer
       >
         <CartesianGrid vertical={false} />
