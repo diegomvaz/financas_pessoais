@@ -1,9 +1,11 @@
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 
-// Indicador do topo das páginas: faixa e ícone na cor do indicador, rótulo, valor e uma nota.
-// accent: cor CSS da faixa e do ícone (padrão: a primária, petróleo no claro e ciano no escuro)
-export default function Stat({ icon: Icon, accent = 'var(--primary)', label, value, valueClass, note }) {
+// Indicador do topo das páginas: faixa e ícone na cor principal (petróleo no claro, ciano no
+// escuro), iguais em todos os cards; rótulo, valor e uma nota
+const accent = 'var(--primary)'
+
+export default function Stat({ icon: Icon, label, value, valueClass, note }) {
   return (
     <Card className="relative gap-2 border-t-4 py-4 sm:py-5" style={{ borderTopColor: accent }}>
       <CardHeader className="px-4 sm:px-5">

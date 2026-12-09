@@ -180,11 +180,11 @@ export default function Dashboard({ profile, goToSettings }) {
         className={cn('space-y-6 transition-opacity duration-200', loading && 'pointer-events-none opacity-50')}>
       {/* Indicadores */}
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat icon={ArrowUpRight} accent="var(--income)" label={avgIncome ? 'Receitas (média 12 meses)' : 'Receitas'}
+        <Stat icon={ArrowUpRight} label={avgIncome ? 'Receitas (média 12 meses)' : 'Receitas'}
           value={money(income)} note={prev && <Delta now={income} before={incomeOf(prev)} month={prev.month} />} />
-        <Stat icon={ArrowDownRight} accent="var(--expense)" label="Despesas" value={money(summary.expenses)}
+        <Stat icon={ArrowDownRight} label="Despesas" value={money(summary.expenses)}
           note={prev && <Delta now={summary.expenses} before={prev.expenses} month={prev.month} />} />
-        <Stat icon={Scale} accent={result >= 0 ? 'var(--positive)' : 'var(--negative)'} label="Resultado" value={`${result >= 0 ? '+' : '−'} ${money(Math.abs(result))}`}
+        <Stat icon={Scale} label="Resultado" value={`${result >= 0 ? '+' : '−'} ${money(Math.abs(result))}`}
           valueClass={result >= 0 ? 'text-positive' : 'text-negative'}
           note={avgIncome ? 'média de receitas − despesas' : 'receitas − despesas'} />
         <Stat icon={Wallet} label="Saldo em contas" value={money(balance.value)}

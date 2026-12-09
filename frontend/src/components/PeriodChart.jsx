@@ -34,7 +34,7 @@ export default function PeriodChart({ series, kind = 'expenses', label, average 
   const line = series.some((s) => s.accumulated != null)
   const config = {
     value: { label, color: result ? 'var(--positive)' : 'var(--expense)' },
-    accumulated: { label: 'Resultado acumulado', color: 'var(--saved)' },
+    accumulated: { label: 'Resultado acumulado', color: 'var(--foreground)' },
   }
   const max = Math.max(0, ...series.map((s) => Math.abs(s.value)), Math.abs(average ?? 0))
   const last = series.length - 1

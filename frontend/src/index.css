@@ -65,21 +65,23 @@
 :root {
     color-scheme: light;
     /* Séries do painel, validadas para daltonismo. Despesa em coral, que complementa o
-       ciano e se distingue do azul da receita */
+       ciano e se distingue do azul da receita. Resultado em verde-azulado e vermelho-coral,
+       da mesma família, separados também para daltônicos */
     --income: #257de0;
     --expense: #ec7d5f;
-    --positive: #0f7a2a;
-    --negative: #c62828;
-    /* Patrimônio: economizado, investido e extraordinário (slots 3, 7 e 4 da paleta validada) */
-    --saved: #00b894;
-    --invested: #6a4ce2;
-    --extraordinary: #f2a600;
+    --positive: #128474;
+    --negative: #cc3d36;
+    /* Patrimônio em duas cores: petróleo para o que foi guardado (economizado e investido) e
+       coral, o mesmo das despesas, para o extraordinário; as linhas dos gráficos ficam neutras */
+    --saved: #1f95b0;
+    --invested: #1f95b0;
+    --extraordinary: #ec7d5f;
     /* Identidade: cabeçalho grafite e um azul-gelo discreto de destaque (menu ativo, logo e marcadores dos títulos) */
     --brand: oklch(0.78 0.07 220);
     --brand-foreground: oklch(0.2 0.02 250);
     --header: oklch(0.31 0.025 250);
     --header-foreground: oklch(0.97 0.005 240);
-    --background: oklch(0.993 0.002 230);
+    --background: oklch(1 0 0);
     --foreground: oklch(0.21 0.015 250);
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.21 0.015 250);
@@ -117,11 +119,11 @@
     color-scheme: dark;
     --income: #338ced;
     --expense: #f08a6c;
-    --positive: #3cc35a;
-    --negative: #ff6b6b;
-    --saved: #00a888;
-    --invested: #9887ef;
-    --extraordinary: #d28e05;
+    --positive: #38b39a;
+    --negative: #ee6a55;
+    --saved: #36a5c0;
+    --invested: #36a5c0;
+    --extraordinary: #f08a6c;
     --brand: oklch(0.8 0.07 220);
     --brand-foreground: oklch(0.18 0.02 250);
     --header: oklch(0.13 0.01 250);
