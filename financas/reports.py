@@ -131,9 +131,10 @@ def available_months(conn: sqlite3.Connection, profile: str) -> list[str]:
     return [r["month"] for r in rows]
 
 
-def month_summary(conn: sqlite3.Connection, profile: str, month: str) -> dict:
-    """Receitas, despesas e gastos por categoria de um mês (YYYY-MM)."""
-    return {"month": month, **period_summary(conn, profile, month, month)}
+def month_summary(conn: sqlite3.Connection, profile: str, month: str, with_extraordinary: bool = False) -> dict:
+    """Receitas, despesas e gastos por categoria de um mês (YYYY-MM); com
+    `with_extraordinary`, as extraordinárias contam (ver period_summary)."""
+    return {"month": month, **period_summary(conn, profile, month, month, with_extraordinary)}
 
 
 def period_summary(conn: sqlite3.Connection, profile: str, start: str, end: str,

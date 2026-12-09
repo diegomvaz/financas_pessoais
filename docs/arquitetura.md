@@ -228,7 +228,11 @@ pendente cancelada) continua no banco local.
   `extraordinary` (saídas − entradas), que o cartão Resultado mostra à parte; a lista
   traz `extraordinary` (true/false) e `kind = 'extraordinary'`. Liga e desliga no
   modal de detalhes, com `PUT /api/transactions/<id>/extraordinary`
-  (`{"extraordinary": true}`). Até a versão 6 do schema era uma categoria
+  (`{"extraordinary": true}`). Com `GET /api/dashboard?extraordinary=1` (o interruptor
+  "Incluir extraordinárias" da visão Mensal), elas contam no resumo, nas categorias e na
+  série (`with_extraordinary` em `month_summary` e `monthly_series`, como no Acumulado), e
+  a resposta traz `with_extraordinary`; o painel guarda no cache por mês as duas versões
+  separadas. Até a versão 6 do schema era uma categoria
   (`Extraordinary`); a migração 7 transformou essas escolhas em marcações, e as
   transações voltaram à categoria automática.
 - **Acumulado** (`reports.period`, `GET /api/period?from=AAAA-MM&to=AAAA-MM`): os totais

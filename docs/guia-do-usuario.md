@@ -82,7 +82,10 @@ na linha) e ligue **Extraordinário**: ela sai de receitas, despesas, gráfico e
 ganha o selo "extraordinário", e o cartão **Resultado** mostra o valor à parte. A
 categoria continua a mesma (pode trocá-la normalmente), e a transação aparece na
 página **Patrimônio**, somada na sua categoria. Vale para saídas e para entradas (por
-exemplo, o dinheiro de um empréstimo ou a venda de um carro).
+exemplo, o dinheiro de um empréstimo ou a venda de um carro). Para ver o mês com elas,
+ligue **Incluir extraordinárias**, abaixo do mês: as entradas extraordinárias contam como
+receita e as saídas como despesa (nos cards, no gráfico, na média e nas categorias), e
+deixam de ficar esmaecidas na lista. Desligado é o padrão, e a escolha não fica salva.
 
 ## Acumulado
 

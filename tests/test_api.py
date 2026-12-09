@@ -364,7 +364,13 @@ def test_extraordinary_leaves_monthly_view_and_goes_to_wealth(client):
     try:
         d = get(client, "/api/dashboard?month=2026-11", "pessoal").json
         assert d["summary"]["expenses"] == 180.0 and d["summary"]["extraordinary"] == 300.0
-        assert d["series"][-1]["expenses"] == 180.0
+        assert d["series"][-1]["expenses"] == 180.0 and d["with_extraordinary"] is False
+        # com o interruptor ligado, a saída extraordinária volta às despesas e às categorias
+        d = get(client, "/api/dashboard?month=2026-11&extraordinary=1", "pessoal").json
+        assert d["with_extraordinary"] is True
+        assert d["summary"]["expenses"] == 480.0 and d["summary"]["extraordinary"] == 300.0
+        assert d["series"][-1]["expenses"] == 480.0
+        assert {c["category"]: c["total"] for c in d["summary"]["categories"]}["Groceries"] == 450.0
         by_id = {t["id"]: t for t in get(client, "/api/transactions?month=2026-11", "pessoal").json["transactions"]}
         assert by_id[tx_id]["kind"] == "extraordinary" and by_id[tx_id]["extraordinary"] is True
         assert by_id[tx_id]["category"] == "Groceries"  # a categoria continua

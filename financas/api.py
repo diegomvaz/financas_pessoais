@@ -246,13 +246,15 @@ def month_param(conn, profile_id: str) -> str:
 def dashboard():
     conn, pid = get_db(), g.profile.id
     month = month_param(conn, pid)
+    with_extraordinary = request.args.get("extraordinary") == "1"  # as extraordinárias contam nos totais
     return {
         "month": month,
         "months": reports.available_months(conn, pid),
         "accounts": reports.accounts(conn, pid),
         "balance": reports.bank_balance(conn, pid, month),  # saldo das contas no fim do mês
-        "summary": reports.month_summary(conn, pid, month),
-        "series": reports.monthly_series(conn, pid, month),
+        "summary": reports.month_summary(conn, pid, month, with_extraordinary),
+        "series": reports.monthly_series(conn, pid, month, with_extraordinary=with_extraordinary),
+        "with_extraordinary": with_extraordinary,
         "excludedCategories": list(reports.EXCLUDED_CATEGORIES),
         "syncedAt": conn.execute("SELECT MAX(synced_at) FROM items WHERE profile = ?", (pid,)).fetchone()[0],
     }

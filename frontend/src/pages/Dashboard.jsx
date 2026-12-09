@@ -11,6 +11,8 @@ import { dateShort, money, monthShort, monthTitle, timeAgo, dateTime } from '../
 import { EMPTY_FILTERS } from '../filters'
 import { useIncomeMode } from '../incomeMode'
 import { Badge } from '@/components/ui/badge'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -45,18 +47,25 @@ export default function Dashboard({ profile, goToSettings }) {
 
   // Cache por mês (promessas): voltar a um mês já visto e ir para os vizinhos,
   // que são pré-carregados, é instantâneo. Esvazia quando os dados mudam.
+  // Contar as extraordinárias nos totais: entradas em receitas, saídas em despesas
+  const [withExtra, setWithExtra] = useState(false)
   const cache = useRef(new Map())
+  // chave do cache: o mês e o interruptor (as transações são as mesmas, os totais não)
+  const keyOf = useCallback((m) => `${m ?? ''}|${withExtra ? 1 : 0}`, [withExtra])
   const fetchMonth = useCallback((m) => {
-    const key = m ?? ''
+    const key = keyOf(m)
     if (!cache.current.has(key)) {
-      const q = m ? `?month=${m}` : ''
-      const p = Promise.all([api.get(`/api/dashboard${q}`), api.get(`/api/transactions${q}`)])
+      const q = new URLSearchParams()
+      if (m) q.set('month', m)
+      const tq = q.toString() ? `?${q}` : ''
+      if (withExtra) q.set('extraordinary', '1')
+      const p = Promise.all([api.get(`/api/dashboard?${q}`), api.get(`/api/transactions${tq}`)])
         .then(([d, t]) => ({ d, txs: t.transactions }))
       p.catch(() => cache.current.delete(key))
       cache.current.set(key, p)
     }
     return cache.current.get(key)
-  }, [])
+  }, [keyOf, withExtra])
   const refresh = useCallback(() => {
     cache.current.clear()
     setReload((n) => n + 1)
@@ -66,7 +75,7 @@ export default function Dashboard({ profile, goToSettings }) {
     let live = true
     fetchMonth(month).then(({ d, txs: list }) => {
       if (!live) return
-      cache.current.set(d.month, Promise.resolve({ d, txs: list }))
+      cache.current.set(keyOf(d.month), Promise.resolve({ d, txs: list }))
       // A troca de mês re-renderiza a lista inteira: em transição, sem travar cliques
       startTransition(() => {
         setData(d)
@@ -84,14 +93,18 @@ export default function Dashboard({ profile, goToSettings }) {
       else setTimeout(prefetch, 300)
     }).catch((e) => live && setError(e.message))
     return () => { live = false }
-  }, [month, reload, fetchMonth])
+  }, [month, reload, fetchMonth, keyOf])
 
   useEffect(() => {
     api.get('/api/categories').then(setCategories).catch(() => {})
   }, [reload])
 
-  // Mês escolhido ainda carregando: o título já mostra o novo mês, o resto esmaece
-  const loading = data && month && data.month !== month
+  // Mês escolhido (ou o interruptor) ainda carregando: o título já mostra o novo mês, o resto esmaece
+  const loading = data && ((month && data.month !== month) || data.with_extraordinary !== withExtra)
+  // Contando as extraordinárias, elas deixam de ser "fora do total" na lista: não ficam
+  // esmaecidas nem são ocultadas pelo interruptor de transferências (como no Acumulado)
+  const shownTxs = useMemo(() => (data?.with_extraordinary
+    ? txs.map((t) => (t.kind === 'extraordinary' ? { ...t, kind: null } : t)) : txs), [data, txs])
 
   if (error) return <p className="text-negative">{error}</p>
   if (!data) return <DashboardSkeleton />
@@ -149,6 +162,13 @@ export default function Dashboard({ profile, goToSettings }) {
       )}
 
       {/* Dados do mês: esmaecem enquanto o próximo mês carrega */}
+      <div className="flex items-center gap-2" title="Valores grandes e pontuais (carro, imóvel, empréstimo): ligado, as entradas contam como receita e as saídas como despesa">
+        <Switch id="month-with-extraordinary" size="sm" checked={withExtra} onCheckedChange={setWithExtra} />
+        <Label htmlFor="month-with-extraordinary" className="cursor-pointer text-sm font-normal text-muted-foreground">
+          Incluir extraordinárias
+        </Label>
+      </div>
+
       <div aria-busy={loading || undefined}
         className={cn('space-y-6 transition-opacity duration-200', loading && 'pointer-events-none opacity-50')}>
       {/* Indicadores */}
@@ -160,7 +180,7 @@ export default function Dashboard({ profile, goToSettings }) {
         <Stat icon={Scale} label="Resultado" value={`${result >= 0 ? '+' : '−'} ${money(Math.abs(result))}`}
           valueClass={result >= 0 ? 'text-positive' : 'text-negative'}
           note={<>{avgIncome ? 'média de receitas − despesas' : 'receitas − despesas'}<InvestedNote value={summary.invested} />
-            <ExtraordinaryNote value={summary.extraordinary} /></>} />
+            <ExtraordinaryNote value={summary.extraordinary} included={data.with_extraordinary} /></>} />
         <Stat icon={Wallet} label="Saldo em contas" value={money(balance.value)}
           valueClass={balance.value < 0 ? 'text-negative' : undefined}
           note={!balance.date ? 'contas bancárias, hoje'
@@ -176,7 +196,7 @@ export default function Dashboard({ profile, goToSettings }) {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Despesas por categoria</CardTitle>
-            <CardDescription>{monthTitle(data.month)} · sem fatura, investimentos, extraordinários e transferências entre suas contas</CardDescription>
+            <CardDescription>{monthTitle(data.month)} · sem fatura, investimentos{data.with_extraordinary ? '' : ', extraordinários'} e transferências entre suas contas</CardDescription>
           </CardHeader>
           <CardContent><CategoryBars categories={summary.categories} selected={txFilters.categories}
             onSelect={filterCategory} /></CardContent>
@@ -192,7 +212,7 @@ export default function Dashboard({ profile, goToSettings }) {
           <CardDescription>{monthTitle(data.month)}</CardDescription>
           <CardAction><Badge variant="secondary" className="tabular">{txs.length}</Badge></CardAction>
         </CardHeader>
-        <CardContent><TransactionList transactions={txs} categories={categories} editable={!profile.readOnly}
+        <CardContent><TransactionList transactions={shownTxs} categories={categories} editable={!profile.readOnly}
           onChanged={refresh} filters={txFilters} onFiltersChange={setTxFilters} /></CardContent>
       </Card>
 
@@ -280,12 +300,16 @@ function InvestedNote({ value }) {
   )
 }
 
-// Extraordinários (carro, imóvel, empréstimo...) também ficam fora; detalhe na visão de patrimônio
-function ExtraordinaryNote({ value }) {
+// Extraordinários (carro, imóvel, empréstimo...): fora do resultado, salvo com o
+// interruptor "Incluir extraordinárias" (`included`); detalhe na visão de patrimônio
+function ExtraordinaryNote({ value, included }) {
   if (!value) return null
+  const text = `${money(Math.abs(value))} ${value > 0 ? 'em extraordinários' : 'de entradas extraordinárias'}`
   return (
-    <span className="mt-0.5 block" title="Valores grandes e pontuais; não entram em receitas nem despesas. Veja em Patrimônio">
-      {money(Math.abs(value))} {value > 0 ? 'em extraordinários' : 'de entradas extraordinárias'}
+    <span className="mt-0.5 block" title={included
+      ? 'Valores grandes e pontuais, contados no resultado: entradas em receitas, saídas em despesas. Veja em Patrimônio'
+      : 'Valores grandes e pontuais; não entram em receitas nem despesas. Veja em Patrimônio'}>
+      {included ? `inclui ${text}` : text}
     </span>
   )
 }

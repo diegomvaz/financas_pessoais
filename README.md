@@ -29,7 +29,7 @@ Tailscale ([deploy](docs/deploy.md#conta-pessoal-só-pela-rede-tailscale)).
 - Patrimônio: o patrimônio de hoje (investimentos + contas) com a composição por
   aplicação e, no ano escolhido, o economizado, o extraordinário e o resultado
   (investido + extraordinário); valores grandes e pontuais (carro, imóvel, empréstimo)
-  são marcados como extraordinários, mantêm a categoria e saem da visão mensal
+  são marcados como extraordinários, mantêm a categoria e saem da visão mensal (ou entram, com "Incluir extraordinárias")
 - Lista de transações com busca, ordenação por várias colunas (Ctrl+clique; no celular, por um menu),
   filtros por coluna, final do cartão usado e opção de ocultar o que fica fora dos totais (transferências, faturas, investimentos e extraordinários)
 - Detalhes de cada transação num modal: horário, quem pagou e quem recebeu (PIX, TED,
