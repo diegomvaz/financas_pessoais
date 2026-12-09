@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 // O script em index.html aplica o tema inicial antes da renderização.
 const STORAGE_KEY = 'financas.theme'
 // Cor da barra de status no app instalado: o --header de cada tema (index.css)
-const THEME_COLORS = { light: '#0d172f', dark: '#030713' }
+const THEME_COLORS = { light: '#27313d', dark: '#05080b' }
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 
 function saved() {

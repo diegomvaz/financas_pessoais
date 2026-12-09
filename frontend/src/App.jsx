@@ -63,7 +63,7 @@ export default function App() {
 
   return (
     <div className="min-h-svh">
-      {/* Cabeçalho escuro nos dois temas, com o volt de destaque e uma faixa colorida embaixo */}
+      {/* Cabeçalho escuro nos dois temas, com a cor de destaque */}
       <header className="sticky top-0 z-30 bg-header text-header-foreground">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
@@ -133,7 +133,6 @@ export default function App() {
             </DropdownMenu>
           </div>
         </div>
-        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-linear-to-r from-brand via-income to-expense" aria-hidden="true" />
       </header>
 
       {profile.readOnly && (

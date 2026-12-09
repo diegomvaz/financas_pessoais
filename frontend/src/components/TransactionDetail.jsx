@@ -46,7 +46,7 @@ export default function TransactionDetail({ t, onClose, categories, onChanged, e
         </DialogHeader>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className={cn('font-heading text-3xl font-semibold tabular', d.flow > 0 && 'text-positive')}>
+          <span className={cn('font-heading text-3xl font-normal tabular', d.flow > 0 && 'text-positive')}>
             {d.flow > 0 ? '+' : '−'} {money(Math.abs(d.flow))}
           </span>
           {d.status === 'PENDING' && <Badge variant="outline" className="font-normal">pendente</Badge>}
