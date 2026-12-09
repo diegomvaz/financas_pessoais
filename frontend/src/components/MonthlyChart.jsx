@@ -6,12 +6,11 @@ import { axisMoney, money, monthShort, monthTitle } from '../format'
 // com as receitas que a série trouxer (a média de 12 meses ou as do mês) e pode ser
 // negativo (a coluna desce do zero). Cores da paleta validada: --saved (o resultado,
 // como no Acumulado e no Patrimônio) e --expense, que já trocam com o tema. Clicar num
-// mês abre o mês.
+// mês abre o mês. Com `expensesLabel` (uma categoria filtrada), só as despesas, com esse nome.
 const baseConfig = {
   result: { label: 'Resultado', color: 'var(--saved)' },
   expenses: { label: 'Despesas', color: 'var(--expense)' },
 }
-const ORDER = Object.keys(baseConfig)
 const signed = (v) => `${v >= 0 ? '+' : '−'} ${money(Math.abs(v))}`
 
 // Rótulos nas duas colunas de cada mês (são só 6 meses), valor curto: o resultado com
@@ -32,12 +31,16 @@ function BarLabel({ x, y, width, height, value, format, fill }) {
 }
 
 // `incomeLabel`: nome das receitas na dica (ex.: "Receitas (média 12 meses)")
-export default function MonthlyChart({ series, selected, onSelect, incomeLabel = 'Receitas' }) {
-  const data = series.map((s) => ({ ...s, result: s.income - s.expenses }))
-  const max = Math.max(0, ...data.flatMap((s) => [Math.abs(s.result), s.expenses]))
+// `expensesLabel`: só as despesas (a série traz só `month` e `expenses`), com esse nome
+export default function MonthlyChart({ series, selected, onSelect, incomeLabel = 'Receitas', expensesLabel }) {
+  const only = !!expensesLabel
+  const data = only ? series : series.map((s) => ({ ...s, result: s.income - s.expenses }))
+  const max = Math.max(0, ...data.flatMap((s) => [only ? 0 : Math.abs(s.result), s.expenses]))
+  const config = only ? { expenses: { ...baseConfig.expenses, label: expensesLabel } } : baseConfig
+  const order = Object.keys(config)
 
   return (
-    <ChartContainer config={baseConfig} className="aspect-auto h-full min-h-64 w-full">
+    <ChartContainer config={config} className="aspect-auto h-full min-h-64 w-full">
       <BarChart
         data={data}
         barGap={6}
@@ -71,13 +74,13 @@ export default function MonthlyChart({ series, selected, onSelect, incomeLabel =
                 <>
                   <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: item.color }} />
                   <span className="flex flex-1 justify-between gap-4">
-                    <span className="text-muted-foreground">{baseConfig[name]?.label ?? name}</span>
+                    <span className="text-muted-foreground">{config[name]?.label ?? name}</span>
                     <span className="tabular font-medium text-foreground">
                       {name === 'result' ? signed(value) : money(value)}
                     </span>
                   </span>
                   {/* as receitas, de onde sai o resultado, embaixo das duas séries */}
-                  {index === ORDER.length - 1 && (
+                  {!only && index === order.length - 1 && (
                     <span className="mt-1 flex w-full justify-between gap-4 border-t pt-1">
                       <span className="text-muted-foreground">{incomeLabel}</span>
                       <span className="tabular font-medium text-foreground">{money(item.payload.income)}</span>
@@ -89,11 +92,13 @@ export default function MonthlyChart({ series, selected, onSelect, incomeLabel =
           }
         />
         {/* mantém a ordem das barras (o padrão ordena por nome: despesas antes) */}
-        <ChartLegend content={<ChartLegendContent />} itemSorter={(item) => ORDER.indexOf(item.dataKey)} />
+        <ChartLegend content={<ChartLegendContent />} itemSorter={(item) => order.indexOf(item.dataKey)} />
         {/* radius nas pontas: num resultado negativo, o Recharts inverte a barra e o arredondamento vai junto */}
-        <Bar dataKey="result" fill="var(--color-result)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
-          <LabelList dataKey="result" content={(p) => <BarLabel {...p} format={shortSigned} fill="var(--color-result)" />} />
-        </Bar>
+        {!only && (
+          <Bar dataKey="result" fill="var(--color-result)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
+            <LabelList dataKey="result" content={(p) => <BarLabel {...p} format={shortSigned} fill="var(--color-result)" />} />
+          </Bar>
+        )}
         <Bar dataKey="expenses" fill="var(--color-expenses)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
           <LabelList dataKey="expenses" content={(p) => (
             <BarLabel {...p} format={(v) => short.format(v)} fill="var(--muted-foreground)" />)} />

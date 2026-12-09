@@ -20,7 +20,7 @@ Tailscale ([deploy](docs/deploy.md#conta-pessoal-só-pela-rede-tailscale)).
 
 - Mensal: saldo em contas, receitas e despesas do mês, evolução de 6 meses (receitas
   pela média de 12 meses ou as do mês),
-  despesas por categoria (clique para filtrar a lista), contas e transações; tema claro e escuro; feito também para celular, onde pode ser instalado na tela inicial e abre como app, sem a barra do navegador
+  despesas por categoria (clique para filtrar a lista e ver a evolução da categoria no gráfico), contas e transações; tema claro e escuro; feito também para celular, onde pode ser instalado na tela inicial e abre como app, sem a barra do navegador
 - Acumulado: receitas, despesas, resultado e despesas por categoria somados num período
   (um ano, parte dele, os últimos 12 meses ou um período personalizado), ou pela média mensal
   do período, com o gráfico do acumulado e as transações do período

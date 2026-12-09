@@ -65,7 +65,7 @@ consultar o banco.
 | Resultado do mês | receitas (a média ou as do mês, conforme a escolha) menos despesas do mês |
 | Saldo em contas | soma do saldo das contas bancárias (sem cartão de crédito). No mês atual, o de hoje; num mês passado, o do último dia do mês: o salvo pelo app naquele dia ou, sem ele, estimado (o saldo de hoje menos o que entrou e saiu das contas depois), com "estimado" na nota |
 | Resultado e despesas | os 6 meses até o mês escolhido, em colunas: o resultado do mês (receitas − despesas; abaixo do zero quando gastou mais do que entrou) e as despesas, com os valores escritos nas colunas. Passe o mouse para ver também as receitas; clique num mês para abri-lo, ou use "Tabela" (receitas, despesas e resultado). As receitas do resultado aparecem de dois jeitos: **Média 12 meses** (padrão), a média mensal do mês e dos 11 anteriores, que suaviza meses com entradas fora do comum (se o histórico não chega a 12 meses para trás, a média usa os meses seguintes até completar 12, sem passar do mês atual); e **Do mês**, o que entrou naquele mês. A escolha vale também para os cards Receitas e Resultado e para o gráfico do Patrimônio (lá, com a média do período inteiro), e fica salva no navegador |
-| Despesas por categoria | onde o dinheiro foi gasto no mês, conforme a categoria da Pluggy ou a das suas regras (por descrição ou pelo cartão usado). Clique numa categoria para ver só as transações dela na lista; clique de novo para tirar o filtro |
+| Despesas por categoria | onde o dinheiro foi gasto no mês, conforme a categoria da Pluggy ou a das suas regras (por descrição ou pelo cartão usado). Clique numa categoria para ver só as transações dela na lista e, no gráfico ao lado, a evolução das despesas dela nos 6 meses; clique de novo para tirar o filtro e voltar ao resultado. O gráfico também segue o filtro da coluna Categoria |
 
 **Por que o pagamento da fatura não conta como despesa?** Cada compra no cartão já
 aparece como despesa. Se o pagamento da fatura também contasse, o mesmo gasto
@@ -111,7 +111,7 @@ A página **Acumulado** soma um período inteiro, com as mesmas regras da visão
 | Receitas, Despesas, Resultado | somados no período (ou por mês), com o outro valor na nota. |
 | Guardado das receitas | o resultado dividido pelas receitas do período, em % |
 | Gráfico | o mesmo no Acumulado e na Média mensal: as despesas de cada mês em colunas e uma linha com o resultado acumulado (receitas − despesas desde o início do período) até cada mês, numa escala própria (os valores vêm escritos nos pontos). Em "Tabela", mês a mês com o resultado acumulado, o total e a média |
-| Despesas por categoria | somadas no período (ou por mês). Clique numa categoria para filtrar a lista |
+| Despesas por categoria | somadas no período (ou por mês). Clique numa categoria para filtrar a lista e passar o gráfico às despesas dela mês a mês (a "Tabela" traz o total e a média); clique de novo para voltar |
 | Transações | as do período, com a mesma busca, filtros, detalhes e troca de categoria da visão Mensal. Aparecem 200 por vez (um ano tem milhares); **Mostrar mais** e **Mostrar todas** trazem o resto. Busca e filtros procuram no período inteiro |
 
 ## Patrimônio

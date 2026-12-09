@@ -5,6 +5,7 @@ import CategoryBars from '../components/CategoryBars'
 import PeriodChart from '../components/PeriodChart'
 import Stat from '../components/Stat'
 import TransactionList from '../components/TransactionList'
+import { categoriesText, categoryExpenses } from '../categorySeries'
 import { CLEAR, EMPTY_FILTERS } from '../filters'
 import { money, monthShort, monthTitle } from '../format'
 import { Badge } from '@/components/ui/badge'
@@ -41,7 +42,6 @@ export default function Period({ profile }) {
   const [withExtra, setWithExtra] = useState(false)
   const [table, setTable] = useState(false)
   const [filters, setFilters] = useState(EMPTY_FILTERS)
-  const txCard = useRef(null)
   const [, startTransition] = useTransition()
   // Cache por período (promessas): voltar a um período já visto é instantâneo
   const cache = useRef(new Map())
@@ -49,12 +49,12 @@ export default function Period({ profile }) {
     cache.current.clear()
     setReload((n) => n + 1)
   }, [])
+  // Clicar numa barra de categoria filtra a lista e passa o gráfico às despesas dela
   const filterCategory = useCallback((label) => {
     setFilters((f) => {
       const only = f.categories.length === 1 && f.categories[0] === label
       return { ...f, categories: only ? [] : [label] }  // clicar de novo tira o filtro
     })
-    txCard.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [])
 
   useEffect(() => {
@@ -86,6 +86,10 @@ export default function Period({ profile }) {
     if (!data?.with_extraordinary) return data?.transactions ?? []
     return data.transactions.map((t) => (t.kind === 'extraordinary' ? { ...t, kind: null } : t))
   }, [data])
+  // Com categorias filtradas na lista, o gráfico mostra só a evolução das despesas delas
+  const byCategory = useMemo(() => (data && filters.categories.length
+    ? categoryExpenses(data.series, filters.categories) : null), [data, filters.categories])
+  const categoryText = categoriesText(filters.categories)
   const categoryTotals = useMemo(
     () => (data ? data.summary.categories.map((c) => ({ ...c, total: per(c.total) })) : []), [data, per])
 
@@ -152,17 +156,20 @@ export default function Period({ profile }) {
         <section className="grid gap-4 lg:grid-cols-5">
           <Card className="lg:col-span-3">
             <CardHeader>
-              <CardTitle>Despesas e resultado acumulado</CardTitle>
+              <CardTitle>{byCategory ? `Despesas em ${categoryText}` : 'Despesas e resultado acumulado'}</CardTitle>
               <CardDescription>
-                As despesas de cada mês e o resultado acumulado desde o início do período
+                {byCategory ? 'Por mês · clique de novo na categoria para voltar ao resultado'
+                  : 'As despesas de cada mês e o resultado acumulado desde o início do período'}
               </CardDescription>
               <CardAction>
                 <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
               </CardAction>
             </CardHeader>
             <CardContent>
-              {table ? <MonthsTable series={data.series} summary={summary} months={n} />
-                : <PeriodChart series={data.series} />}
+              {byCategory ? (table ? <CategoryMonthsTable series={byCategory} label={categoryText} months={n} />
+                : <PeriodChart series={byCategory} expensesLabel={`Despesas em ${categoryText}`} />)
+                : table ? <MonthsTable series={data.series} summary={summary} months={n} />
+                  : <PeriodChart series={data.series} />}
             </CardContent>
           </Card>
           <Card className="lg:col-span-2">
@@ -178,7 +185,7 @@ export default function Period({ profile }) {
         </section>
 
         {/* overflow-clip: o cabeçalho da tabela gruda no topo da página, como na visão Mensal */}
-        <Card ref={txCard} className="scroll-mt-4 overflow-clip">
+        <Card className="overflow-clip">
           <CardHeader>
             <CardTitle>Transações</CardTitle>
             <CardDescription>{periodText}</CardDescription>
@@ -307,6 +314,39 @@ function MonthSelect({ label, months, value, format, short, current, onChange })
 }
 
 // Tabela mês a mês, com o resultado acumulado, o total e a média do período
+// Despesas das categorias filtradas, mês a mês, com o total e a média do período
+function CategoryMonthsTable({ series, label, months }) {
+  const total = series.reduce((s, m) => s + m.expenses, 0)
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Mês</TableHead>
+          <TableHead className="text-right">Despesas em {label}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {series.map((s) => (
+          <TableRow key={s.month}>
+            <TableCell>{monthShort(s.month)}</TableCell>
+            <TableCell className="tabular text-right">{money(s.expenses)}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+      <TableFooter>
+        <TableRow>
+          <TableCell>Total</TableCell>
+          <TableCell className="tabular text-right">{money(total)}</TableCell>
+        </TableRow>
+        <TableRow>
+          <TableCell>Média ({months} {months === 1 ? 'mês' : 'meses'})</TableCell>
+          <TableCell className="tabular text-right">{money(total / months)}</TableCell>
+        </TableRow>
+      </TableFooter>
+    </Table>
+  )
+}
+
 function MonthsTable({ series, summary, months }) {
   let running = 0
   const total = summary.income - summary.expenses

@@ -239,11 +239,25 @@ def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: i
         window = [w for w in (_add_months(start, i) for i in range(AVERAGE_WINDOW)) if w <= max(current, m)]
         return sum(income(w) for w in window) / len(window)
 
+    # Despesas de cada mês por categoria (a original, sem traduzir), com as mesmas regras
+    # dos totais: o gráfico mostra a evolução de uma categoria escolhida
+    by_category: dict[str, dict[str, float]] = {}
+    for r in conn.execute(
+        f"""SELECT substr(t.date, 1, 7) AS month, COALESCE({CATEGORY_SQL}, 'Sem categoria') AS category,
+                   SUM({EXPENSE_SQL}) AS total
+            {_USER_TX} AND substr(t.date, 1, 7) BETWEEN ? AND ? AND {EXPENSE_SQL} IS NOT NULL
+              AND {_totals_filter(with_extraordinary)}
+            GROUP BY 1, 2""",
+        (profile, keys[0], keys[-1]),
+    ):
+        by_category.setdefault(r["month"], {})[r["category"]] = round(r["total"], 2)
+
     return [
         {"month": k,
          "income": round(income(k), 2),
          "income_avg": round(income_avg(k), 2),
-         "expenses": round(by_month[k]["expenses"], 2) if k in by_month else 0}
+         "expenses": round(by_month[k]["expenses"], 2) if k in by_month else 0,
+         "categories": by_category.get(k, {})}
         for k in keys
     ]
 

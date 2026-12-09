@@ -10,6 +10,7 @@ import { useMediaQuery } from '../media'
 //   acumulado (receitas − despesas desde o início do período) até cada mês, na cor do
 //   economizado (Patrimônio). Eixo próprio: o acumulado cresce mês a mês e achataria as
 //   barras num eixo só.
+// Com `expensesLabel` (uma categoria filtrada), só as barras das despesas, com esse nome.
 const CONFIG = {
   expenses: { label: 'Despesas do mês', color: 'var(--expense)' },
   result: { label: 'Resultado acumulado', color: 'var(--saved)' },
@@ -25,14 +26,17 @@ const short = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFract
 const shortSigned = (v) => `${v < 0 ? '−' : '+'}${short.format(Math.abs(v))}`
 const LABEL = { fontSize: 11, fontWeight: 500, stroke: 'var(--card)', strokeWidth: 3, paintOrder: 'stroke' }
 
-export default function PeriodChart({ series }) {
+export default function PeriodChart({ series, expensesLabel }) {
+  const only = !!expensesLabel
+  const config = only ? { expenses: { ...CONFIG.expenses, label: expensesLabel } } : CONFIG
   const data = useMemo(() => {
+    if (only) return series  // só month e expenses
     let result = 0
     return series.map((s) => {
       result += s.income - s.expenses
       return { month: s.month, expenses: s.expenses, result }
     })
-  }, [series])
+  }, [series, only])
   const barMax = Math.max(0, ...data.map((s) => s.expenses))
   const last = data.length - 1
   const wide = useMediaQuery('(min-width: 640px)')
@@ -40,14 +44,14 @@ export default function PeriodChart({ series }) {
   const labeled = (index) => (last - index) % step === 0
 
   return (
-    <ChartContainer config={CONFIG} className="aspect-auto h-72 w-full">
+    <ChartContainer config={config} className="aspect-auto h-72 w-full">
       <ComposedChart data={data} margin={{ top: 20, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} interval="preserveStartEnd"
           tickFormatter={monthShort} />
         <YAxis yAxisId="expenses" tickLine={false} axisLine={false} width={72} tickFormatter={(v) => axisMoney(v, barMax)} />
         {/* escala do resultado escondida: os rótulos da linha já dão os valores */}
-        <YAxis yAxisId="result" orientation="right" hide />
+        {!only && <YAxis yAxisId="result" orientation="right" hide />}
         <ChartTooltip
           cursor={{ fill: 'var(--muted)', radius: 6 }}
           content={
@@ -58,7 +62,7 @@ export default function PeriodChart({ series }) {
                 <>
                   <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: item.color }} />
                   <span className="flex flex-1 justify-between gap-4">
-                    <span className="text-muted-foreground">{CONFIG[name]?.label ?? name}</span>
+                    <span className="text-muted-foreground">{config[name]?.label ?? name}</span>
                     <span className="tabular font-medium text-foreground">
                       {name === 'result' ? signed(value) : money(value)}
                     </span>
@@ -77,7 +81,7 @@ export default function PeriodChart({ series }) {
             </text>
           )} />
         </Bar>
-        <Line yAxisId="result" dataKey="result" type="linear" stroke="var(--color-result)" strokeWidth={2.5}
+        {!only && <Line yAxisId="result" dataKey="result" type="linear" stroke="var(--color-result)" strokeWidth={2.5}
           dot={{ r: 3, fill: 'var(--color-result)', stroke: 'var(--card)', strokeWidth: 1.5 }}
           activeDot={{ r: 5, stroke: 'var(--background)', strokeWidth: 2 }} isAnimationActive={false}>
           <LabelList dataKey="result" content={({ x, y, value, index }) => labeled(index) && value != null && (
@@ -85,7 +89,7 @@ export default function PeriodChart({ series }) {
               {shortSigned(value)}
             </text>
           )} />
-        </Line>
+        </Line>}
       </ComposedChart>
     </ChartContainer>
   )

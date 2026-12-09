@@ -8,6 +8,7 @@ import RefreshButton from '../components/RefreshButton'
 import Stat from '../components/Stat'
 import TransactionList from '../components/TransactionList'
 import { dateShort, money, monthShort, monthTitle, timeAgo, dateTime } from '../format'
+import { categoriesText, categoryExpenses } from '../categorySeries'
 import { EMPTY_FILTERS } from '../filters'
 import { useIncomeMode } from '../incomeMode'
 import { Badge } from '@/components/ui/badge'
@@ -34,21 +35,20 @@ export default function Dashboard({ profile, goToSettings }) {
   const [, startTransition] = useTransition()
   // Receitas pela média de 12 meses ou do mês: vale para o card Receitas e o gráfico
   const [incomeMode, setIncomeMode] = useIncomeMode()
-  // Filtros da lista de transações; o clique numa barra de categoria filtra por ela
+  // Filtros da lista de transações; o clique numa barra de categoria filtra por ela (e o
+  // gráfico passa a mostrar a evolução das despesas da categoria filtrada)
   const [txFilters, setTxFilters] = useState(EMPTY_FILTERS)
-  const txCard = useRef(null)
   const filterCategory = useCallback((label) => {
     setTxFilters((f) => {
       const only = f.categories.length === 1 && f.categories[0] === label
       return { ...f, categories: only ? [] : [label] }  // clicar de novo tira o filtro
     })
-    txCard.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [])
 
-  // Cache por mês (promessas): voltar a um mês já visto e ir para os vizinhos,
-  // que são pré-carregados, é instantâneo. Esvazia quando os dados mudam.
   // Contar as extraordinárias nos totais: entradas em receitas, saídas em despesas
   const [withExtra, setWithExtra] = useState(false)
+  // Cache por mês (promessas): voltar a um mês já visto e ir para os vizinhos,
+  // que são pré-carregados, é instantâneo. Esvazia quando os dados mudam.
   const cache = useRef(new Map())
   // chave do cache: o mês e o interruptor (as transações são as mesmas, os totais não)
   const keyOf = useCallback((m) => `${m ?? ''}|${withExtra ? 1 : 0}`, [withExtra])
@@ -192,7 +192,7 @@ export default function Dashboard({ profile, goToSettings }) {
       {/* Gráfico e categorias */}
       <section className="grid gap-4 lg:grid-cols-5">
         <ChartCard series={series} selected={data.month} onSelect={setMonth} incomeMode={incomeMode}
-          onIncomeModeChange={setIncomeMode} />
+          onIncomeModeChange={setIncomeMode} categories={txFilters.categories} />
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Despesas por categoria</CardTitle>
@@ -206,7 +206,7 @@ export default function Dashboard({ profile, goToSettings }) {
       {/* Transações */}
       {/* overflow-clip (e não hidden): não cria área de rolagem, então o cabeçalho da
           tabela de transações gruda no topo da página */}
-      <Card ref={txCard} className="scroll-mt-4 overflow-clip">
+      <Card className="overflow-clip">
         <CardHeader>
           <CardTitle>Transações</CardTitle>
           <CardDescription>{monthTitle(data.month)}</CardDescription>
@@ -320,23 +320,50 @@ function Delta({ now, before, month }) {
   return <>{pct > 0 ? '▲' : pct < 0 ? '▼' : '='} {Math.abs(pct)}% vs {monthShort(month)}</>
 }
 
-const ChartCard = memo(function ChartCard({ series: raw, selected, onSelect, incomeMode, onIncomeModeChange }) {
+// `categories`: as categorias filtradas na lista (rótulos); com alguma, o gráfico e a
+// tabela mostram só a evolução das despesas delas, sem receitas nem resultado
+const ChartCard = memo(function ChartCard({ series: raw, selected, onSelect, incomeMode, onIncomeModeChange,
+  categories }) {
   const [table, setTable] = useState(false)
   const avg = incomeMode === 'avg'
   const series = useMemo(() => (avg ? raw.map((s) => ({ ...s, income: s.income_avg })) : raw), [raw, avg])
   const incomeLabel = avg ? 'Receitas (média 12 meses)' : 'Receitas'
+  const filtered = categories.length > 0
+  const byCategory = useMemo(() => (filtered ? categoryExpenses(raw, categories) : null), [raw, categories, filtered])
+  const categoryText = categoriesText(categories)
   return (
     // flex-1 no conteúdo: o gráfico estica até a altura do cartão de categorias
     <Card className="lg:col-span-3">
       <CardHeader>
-        <CardTitle>Resultado e despesas</CardTitle>
+        <CardTitle>{filtered ? `Despesas em ${categoryText}` : 'Resultado e despesas'}</CardTitle>
+        {filtered && <CardDescription>Por mês · clique de novo na categoria para voltar ao resultado</CardDescription>}
         <CardAction>
           <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
         </CardAction>
-        <IncomeModeTabs value={incomeMode} onChange={onIncomeModeChange} />
+        {!filtered && <IncomeModeTabs value={incomeMode} onChange={onIncomeModeChange} />}
       </CardHeader>
       <CardContent className="flex-1">
-        {table ? (
+        {filtered ? (table ? (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Mês</TableHead>
+                <TableHead className="text-right">Despesas em {categoryText}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {byCategory.map((s) => (
+                <TableRow key={s.month} className="cursor-pointer" onClick={() => onSelect(s.month)}
+                  data-state={s.month === selected ? 'selected' : undefined}>
+                  <TableCell>{monthShort(s.month)}</TableCell>
+                  <TableCell className="tabular text-right">{money(s.expenses)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <MonthlyChart series={byCategory} selected={selected} onSelect={onSelect} expensesLabel={`Despesas em ${categoryText}`} />
+        )) : table ? (
           <Table>
             <TableHeader>
               <TableRow>

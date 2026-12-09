@@ -341,7 +341,11 @@ gerados pela CLI do shadcn; o lint os ignora). O tema claro/escuro usa o atribut
   "sem horário"; no cartão vale `creditCardMetadata.transactionDateTime`.
 - **Filtro pelas categorias**: os filtros da lista ficam no painel (`Dashboard.jsx`);
   clicar numa barra de "Despesas por categoria" marca só aquela categoria no filtro
-  da coluna Categoria e rola até a lista. Clicar de novo tira o filtro.
+  da coluna Categoria (sem rolar a página). Clicar de novo tira o filtro. Com alguma
+  categoria filtrada (pela barra ou pelo filtro da coluna), o gráfico do mês e o do
+  Acumulado (`Period.jsx`) mostram só as despesas dela mês a mês: cada mês de
+  `monthly_series` traz `categories` (as despesas por categoria original, com as regras
+  dos totais), e `frontend/src/categorySeries.js` soma as do mesmo rótulo em português.
 - **Seletor de meses**: lista fixa dos últimos 12 meses (sem meses futuros, que só
   têm parcelas), do mais antigo (em cima) ao mais recente (embaixo); as setas vão até o mês mais antigo com dados (`months` do
   `/api/dashboard`).
