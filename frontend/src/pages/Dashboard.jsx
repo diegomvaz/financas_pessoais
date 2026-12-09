@@ -197,7 +197,6 @@ export default function Dashboard({ profile, goToSettings }) {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Despesas por categoria</CardTitle>
-            <CardDescription>{monthTitle(data.month)} · sem fatura, investimentos{data.with_extraordinary ? '' : ', extraordinários'} e transferências entre suas contas</CardDescription>
           </CardHeader>
           <CardContent><CategoryBars categories={summary.categories} selected={txFilters.categories}
             onSelect={filterCategory} averages={categoryAverages(series)} /></CardContent>
