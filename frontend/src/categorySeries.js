@@ -19,3 +19,15 @@ export function categoryExpenses(series, labels) {
 /** As categorias escolhidas no título: até duas pelo nome, as outras contadas. */
 export const categoriesText = (labels) =>
   (labels.length <= 2 ? labels.join(' e ') : `${labels.slice(0, 2).join(', ')} e mais ${labels.length - 2}`)
+
+/**
+ * Média de `values` (um valor por mês, na ordem de `series`) a partir do primeiro mês de
+ * `series` com receita ou despesa: meses sem histórico não puxam a média para baixo.
+ * null quando nenhum mês tem dados.
+ */
+export function averageFromFirstData(series, values) {
+  const first = series.findIndex((s) => s.income || s.expenses)
+  if (first < 0) return null
+  const used = values.slice(first)
+  return Math.round((used.reduce((sum, v) => sum + v, 0) / used.length) * 100) / 100
+}

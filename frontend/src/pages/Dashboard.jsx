@@ -8,7 +8,7 @@ import RefreshButton from '../components/RefreshButton'
 import Stat from '../components/Stat'
 import TransactionList from '../components/TransactionList'
 import { dateShort, money, monthShort, monthTitle, timeAgo, dateTime } from '../format'
-import { categoriesText, categoryExpenses } from '../categorySeries'
+import { averageFromFirstData, categoriesText, categoryExpenses } from '../categorySeries'
 import { EMPTY_FILTERS } from '../filters'
 import { useIncomeMode } from '../incomeMode'
 import { useMediaQuery } from '../media'
@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 
 const ACCOUNT_TYPE = { BANK: 'Conta', CREDIT: 'Cartão de crédito', INVESTMENT: 'Investimento', LOAN: 'Empréstimo' }
@@ -192,7 +192,7 @@ export default function Dashboard({ profile, goToSettings }) {
 
       {/* Gráfico e categorias */}
       <section className="grid gap-4 lg:grid-cols-5">
-        <ChartCard series={series} selected={data.month} onSelect={setMonth} incomeMode={incomeMode}
+        <ChartCard series={series} selected={data.month} incomeMode={incomeMode}
           onIncomeModeChange={setIncomeMode} categories={txFilters.categories} />
         <Card className="lg:col-span-2">
           <CardHeader>
@@ -321,79 +321,50 @@ function Delta({ now, before, month }) {
   return <>{pct > 0 ? '▲' : pct < 0 ? '▼' : '='} {Math.abs(pct)}% vs {monthShort(month)}</>
 }
 
-// `categories`: as categorias filtradas na lista (rótulos); com alguma, o gráfico e a
-// tabela mostram só a evolução das despesas delas, sem receitas nem resultado
-const ChartCard = memo(function ChartCard({ series: all, selected, onSelect, incomeMode, onIncomeModeChange,
-  categories }) {
-  const [table, setTable] = useState(false)
-  // A API manda 12 meses: todos nas telas largas, os 6 últimos no celular
+// O gráfico do mês: as despesas ou o resultado de cada mês (alternador), com a média dos
+// 12 meses numa linha tracejada. A API manda 12 meses: todos nas telas largas, os 6 últimos
+// no celular (a média é sempre dos 12). `categories`: as categorias filtradas na lista
+// (rótulos); com alguma, o gráfico mostra só as despesas delas, sem o alternador.
+const ChartCard = memo(function ChartCard({ series: all, selected, incomeMode, onIncomeModeChange, categories }) {
+  const [kind, setKind] = useState('expenses')  // 'expenses' ou 'result'
   const wide = useMediaQuery('(min-width: 768px)')
-  const raw = useMemo(() => (wide ? all : all.slice(-6)), [all, wide])
-  const avg = incomeMode === 'avg'
-  const series = useMemo(() => (avg ? raw.map((s) => ({ ...s, income: s.income_avg })) : raw), [raw, avg])
-  const incomeLabel = avg ? 'Receitas (média 12 meses)' : 'Receitas'
+  const avgIncome = incomeMode === 'avg'
+  const incomeLabel = avgIncome ? 'Receitas (média 12 meses)' : 'Receitas'
   const filtered = categories.length > 0
-  const byCategory = useMemo(() => (filtered ? categoryExpenses(raw, categories) : null), [raw, categories, filtered])
-  const categoryText = categoriesText(categories)
+  const result = !filtered && kind === 'result'
+  const full = useMemo(() => {
+    if (filtered) return categoryExpenses(all, categories).map((s) => ({ month: s.month, value: s.expenses }))
+    if (kind === 'expenses') return all.map((s) => ({ month: s.month, value: s.expenses }))
+    return all.map((s) => {
+      const income = avgIncome ? s.income_avg : s.income
+      return { month: s.month, value: Math.round((income - s.expenses) * 100) / 100, income, expenses: s.expenses }
+    })
+  }, [all, categories, filtered, kind, avgIncome])
+  const average = useMemo(() => averageFromFirstData(all, full.map((s) => s.value)), [all, full])
+  const shown = useMemo(() => (wide ? full : full.slice(-6)), [full, wide])
+  const label = filtered ? `Despesas em ${categoriesText(categories)}` : result ? 'Resultado' : 'Despesas'
   return (
     // flex-1 no conteúdo: o gráfico estica até a altura do cartão de categorias
     <Card className="lg:col-span-3">
       <CardHeader>
-        <CardTitle>{filtered ? `Despesas em ${categoryText}` : 'Resultado e despesas'}</CardTitle>
-        {filtered && <CardDescription>Por mês · clique de novo na categoria para voltar ao resultado</CardDescription>}
-        <CardAction>
-          <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
-        </CardAction>
-        {!filtered && <IncomeModeTabs value={incomeMode} onChange={onIncomeModeChange} />}
+        <CardTitle>{label}</CardTitle>
+        {/* alternadores à direita do título: no celular, o das receitas embaixo do outro;
+            nas telas largas, ao lado dele (à esquerda) */}
+        {!filtered && (
+          <CardAction className="flex flex-col items-end gap-2 md:flex-row-reverse md:items-center">
+            <Tabs value={kind} onValueChange={setKind}>
+              <TabsList aria-label="O que mostrar no gráfico">
+                <TabsTrigger value="expenses">Despesas</TabsTrigger>
+                <TabsTrigger value="result">Resultado</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            {result && <IncomeModeTabs value={incomeMode} onChange={onIncomeModeChange} className="mt-0" />}
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent className="flex-1">
-        {filtered ? (table ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Mês</TableHead>
-                <TableHead className="text-right">Despesas em {categoryText}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {byCategory.map((s) => (
-                <TableRow key={s.month} className="cursor-pointer" onClick={() => onSelect(s.month)}
-                  data-state={s.month === selected ? 'selected' : undefined}>
-                  <TableCell>{monthShort(s.month)}</TableCell>
-                  <TableCell className="tabular text-right">{money(s.expenses)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : (
-          <MonthlyChart series={byCategory} selected={selected} expensesLabel={`Despesas em ${categoryText}`} />
-        )) : table ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Mês</TableHead>
-                <TableHead className="text-right">{incomeLabel}</TableHead>
-                <TableHead className="text-right">Despesas</TableHead>
-                <TableHead className="text-right">Resultado</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {series.map((s) => (
-                <TableRow key={s.month} className="cursor-pointer" onClick={() => onSelect(s.month)}
-                  data-state={s.month === selected ? 'selected' : undefined}>
-                  <TableCell>{monthShort(s.month)}</TableCell>
-                  <TableCell className="tabular text-right">{money(s.income)}</TableCell>
-                  <TableCell className="tabular text-right">{money(s.expenses)}</TableCell>
-                  <TableCell className={cn('tabular text-right', s.income - s.expenses < 0 && 'text-negative')}>
-                    {money(s.income - s.expenses)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : (
-          <MonthlyChart series={series} selected={selected} incomeLabel={incomeLabel} />
-        )}
+        <MonthlyChart series={shown} selected={selected} kind={result ? 'result' : 'expenses'} label={label}
+          average={average} incomeLabel={incomeLabel} />
       </CardContent>
     </Card>
   )

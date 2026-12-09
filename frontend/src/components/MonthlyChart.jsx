@@ -1,26 +1,21 @@
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis, YAxis } from 'recharts'
-import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { axisMoney, money, monthShort, monthTitle } from '../format'
 import { useMediaQuery } from '../media'
 
-// Resultado x despesas por mês (colunas agrupadas). O resultado é receitas − despesas,
-// com as receitas que a série trouxer (a média de 12 meses ou as do mês) e pode ser
-// negativo (a coluna desce do zero). Cores da paleta validada, que já trocam com o tema:
-// o resultado pelo sinal, como o valor do card Resultado (--positive verde, --negative
-// vermelho, distinto do laranja das despesas), e --expense nas despesas. O mês
-// escolhido fica em destaque no eixo (`selected`). Com `expensesLabel` (uma categoria filtrada), só as despesas, com esse nome.
-const baseConfig = {
-  result: { label: 'Resultado', color: 'var(--positive)' },
-  expenses: { label: 'Despesas', color: 'var(--expense)' },
-}
+// Uma série por mês em colunas, a das despesas ou a do resultado, e a média de 12 meses
+// numa linha tracejada. Cores da paleta validada, que já trocam com o tema: despesas em
+// --expense; o resultado pelo sinal, como o valor do card Resultado (--positive verde,
+// --negative vermelho, distinto do laranja das despesas), abaixo do zero quando negativo.
+// O mês escolhido fica em destaque no eixo (`selected`).
 const resultColor = (v) => (v < 0 ? 'var(--negative)' : 'var(--positive)')
 const signed = (v) => `${v >= 0 ? '+' : '−'} ${money(Math.abs(v))}`
 
-// Rótulos nas duas colunas, em até 6 meses (4 no celular): com mais meses, um a cada
-// tantos, contando do último (o mês escolhido), que sempre tem. Valor curto: o resultado
-// com sinal ("+3,2 mil"), acima da coluna e, num resultado negativo, logo acima do zero
-// (de onde a coluna desce), para não cair sobre os meses do eixo; as despesas acima da
-// coluna, em cinza. Contorno na cor do card para ficar legível sobre a grade.
+// Rótulos em até 6 meses (4 no celular): com mais meses, um a cada tantos, contando do
+// último (o mês escolhido), que sempre tem. Valor curto ("3,2 mil"; com sinal no
+// resultado), acima da coluna e, num resultado negativo, logo acima do zero (de onde a
+// coluna desce), para não cair sobre os meses do eixo. Contorno na cor do card para ficar
+// legível sobre a grade e a linha da média.
 const short = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
 const shortSigned = (v) => `${v < 0 ? '−' : '+'}${short.format(Math.abs(v))}`
 const LABEL = { fontSize: 10, fontWeight: 500, stroke: 'var(--card)', strokeWidth: 3, paintOrder: 'stroke' }
@@ -34,27 +29,25 @@ function BarLabel({ x, y, width, height, value, index, labeled, format, fill }) 
   )
 }
 
-// `incomeLabel`: nome das receitas na dica (ex.: "Receitas (média 12 meses)")
-// `expensesLabel`: só as despesas (a série traz só `month` e `expenses`), com esse nome
-export default function MonthlyChart({ series, selected, incomeLabel = 'Receitas', expensesLabel }) {
-  const only = !!expensesLabel
-  const data = only ? series : series.map((s) => ({ ...s, result: s.income - s.expenses }))
-  const max = Math.max(0, ...data.flatMap((s) => [only ? 0 : Math.abs(s.result), s.expenses]))
-  const config = only ? { expenses: { ...baseConfig.expenses, label: expensesLabel } } : baseConfig
-  const order = Object.keys(config)
+/**
+ * `series`: [{ month, value }], e no resultado também `income` e `expenses` (vão na dica).
+ * `kind`: 'expenses' ou 'result'. `label`: o nome da série. `average`: a média de 12
+ * meses (null = sem dados). `incomeLabel`: o nome das receitas na dica do resultado.
+ */
+export default function MonthlyChart({ series, selected, kind = 'expenses', label, average, incomeLabel = 'Receitas' }) {
+  const result = kind === 'result'
+  const format = result ? shortSigned : (v) => short.format(v)
+  const colorOf = (v) => (result ? resultColor(v) : 'var(--expense)')
+  const config = { value: { label, color: result ? 'var(--positive)' : 'var(--expense)' } }
+  const max = Math.max(0, ...series.map((s) => Math.abs(s.value)), Math.abs(average ?? 0))
   const wide = useMediaQuery('(min-width: 768px)')
-  const last = data.length - 1
-  const step = Math.ceil(data.length / (wide ? 6 : 4))
+  const last = series.length - 1
+  const step = Math.ceil(series.length / (wide ? 6 : 4))
   const labeled = (index) => (last - index) % step === 0
 
   return (
     <ChartContainer config={config} className="aspect-auto h-full min-h-64 w-full">
-      <BarChart
-        data={data}
-        barGap={6}
-        margin={{ top: 20, right: 0, left: 0, bottom: 0 }}
-        accessibilityLayer
-      >
+      <BarChart data={series} margin={{ top: 20, right: 0, left: 0, bottom: 0 }} accessibilityLayer>
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey="month"
@@ -76,40 +69,43 @@ export default function MonthlyChart({ series, selected, incomeLabel = 'Receitas
             <ChartTooltipContent
               className="min-w-52"
               labelFormatter={(_, payload) => monthTitle(payload[0].payload.month)}
-              formatter={(value, name, item, index) => (
+              formatter={(value, name, item) => (
                 <>
-                  <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: name === 'result' ? resultColor(value) : item.color }} />
+                  <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: colorOf(value) }} />
                   <span className="flex flex-1 justify-between gap-4">
-                    <span className="text-muted-foreground">{config[name]?.label ?? name}</span>
-                    <span className="tabular font-medium text-foreground">
-                      {name === 'result' ? signed(value) : money(value)}
-                    </span>
+                    <span className="text-muted-foreground">{label}</span>
+                    <span className="tabular font-medium text-foreground">{result ? signed(value) : money(value)}</span>
                   </span>
-                  {/* as receitas, de onde sai o resultado, embaixo das duas séries */}
-                  {!only && index === order.length - 1 && (
-                    <span className="mt-1 flex w-full justify-between gap-4 border-t pt-1">
-                      <span className="text-muted-foreground">{incomeLabel}</span>
-                      <span className="tabular font-medium text-foreground">{money(item.payload.income)}</span>
-                    </span>
-                  )}
+                  <span className="mt-1 w-full space-y-0.5 border-t pt-1">
+                    {/* no resultado, as receitas e despesas de onde ele sai */}
+                    {result && [[incomeLabel, item.payload.income], ['Despesas', item.payload.expenses]].map(([l, v]) => (
+                      <span key={l} className="flex justify-between gap-4">
+                        <span className="text-muted-foreground">{l}</span>
+                        <span className="tabular font-medium text-foreground">{money(v)}</span>
+                      </span>
+                    ))}
+                    {average != null && (
+                      <span className="flex justify-between gap-4">
+                        <span className="text-muted-foreground">Média 12 meses</span>
+                        <span className="tabular font-medium text-foreground">{result ? signed(average) : money(average)}</span>
+                      </span>
+                    )}
+                  </span>
                 </>
               )}
             />
           }
         />
-        {/* mantém a ordem das barras (o padrão ordena por nome: despesas antes) */}
-        <ChartLegend content={<ChartLegendContent />} itemSorter={(item) => order.indexOf(item.dataKey)} />
         {/* radius nas pontas: num resultado negativo, o Recharts inverte a barra e o arredondamento vai junto */}
-        {!only && (
-          <Bar dataKey="result" fill="var(--color-result)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
-            {data.map((s) => <Cell key={s.month} fill={resultColor(s.result)} />)}
-            <LabelList dataKey="result" content={(p) => <BarLabel {...p} labeled={labeled} format={shortSigned} fill={resultColor(p.value)} />} />
-          </Bar>
-        )}
-        <Bar dataKey="expenses" fill="var(--color-expenses)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
-          <LabelList dataKey="expenses" content={(p) => (
-            <BarLabel {...p} labeled={labeled} format={(v) => short.format(v)} fill="var(--muted-foreground)" />)} />
+        <Bar dataKey="value" fill="var(--color-value)" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false}>
+          {result && series.map((s) => <Cell key={s.month} fill={resultColor(s.value)} />)}
+          <LabelList dataKey="value" content={(p) => (
+            <BarLabel {...p} labeled={labeled} format={format} fill={result ? resultColor(p.value) : 'var(--muted-foreground)'} />)} />
         </Bar>
+        {average != null && (
+          <ReferenceLine y={average} stroke="var(--muted-foreground)" strokeDasharray="4 4" ifOverflow="extendDomain"
+            label={{ ...LABEL, value: `média ${format(average)}`, position: 'insideTopLeft', fill: 'var(--muted-foreground)' }} />
+        )}
       </BarChart>
     </ChartContainer>
   )
