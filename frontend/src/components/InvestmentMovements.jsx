@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
+import { anchorClass, useSortWithoutJump } from '../sortScroll'
 import { investmentSubtype, money } from '../format'
 import { CLEAR, EMPTY_FILTERS, anyActive, applyFilters, isActive, monthOptions, optionsOf } from '../filters'
 import { DEFAULT_SORT, isDefault, nextSort, sortRows } from '../sort'
@@ -59,7 +60,6 @@ export default function InvestmentMovements({ movements, selected, onClear }) {
   const base = useMemo(() => (selected ? rows.filter((m) => m.key === selected) : rows), [rows, selected])
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState(EMPTY_FILTERS)
-  const [sort, setSort] = useState(DEFAULT_SORT)
   const set = (partial) => setFilters((f) => ({ ...f, ...partial }))
   // Enquanto um filtro ou a busca está em uso, os resultados mantêm a altura (a página
   // não pula para cima a cada letra), como na tabela de transações
@@ -76,6 +76,9 @@ export default function InvestmentMovements({ movements, selected, onClear }) {
     return base.filter((m) => [m.name, m.label, m.institution].some((s) => s?.toLowerCase().includes(q)))
   }, [base, query])
   const filtered = useMemo(() => applyFilters(searched, filters, label), [searched, filters])
+
+  // Trocar a ordem não faz a página pular (ver sortScroll.js)
+  const { sort, setSort, minHeight: sortHeight } = useSortWithoutJump(DEFAULT_SORT, filtered, resultsRef)
   const sorted = useMemo(() => sortRows(filtered, sort, BY_KEY), [filtered, sort])
   const isDefaultSort = isDefault(sort)
 
@@ -136,7 +139,8 @@ export default function InvestmentMovements({ movements, selected, onClear }) {
       )}
       <FilterChips filters={filters} set={set} shown={filtered.length} total={searched.length} names={NAMES} />
 
-      <div ref={resultsRef} style={holding ? { minHeight: heldHeight.current } : undefined}>
+      <div ref={resultsRef} className={anchorClass}
+        style={{ minHeight: Math.max(holding ? heldHeight.current : 0, sortHeight) || undefined }}>
         {!wide && (
           <ul className="divide-y">
             {sorted.map((m) => (

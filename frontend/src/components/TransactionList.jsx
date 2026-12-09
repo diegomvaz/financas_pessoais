@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
+import { anchorClass, useSortWithoutJump } from '../sortScroll'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -144,7 +145,6 @@ export default memo(function TransactionList({ transactions, categories, onChang
     if (!e.currentTarget.contains(e.target) || e.target.closest('button, a, input')) return
     setOpened(t)
   }
-  const [sort, setSort] = useState(DEFAULT_SORT)
   const set = (partial) => onFiltersChange((f) => ({ ...f, ...partial }))
 
   const searched = useMemo(() => {
@@ -154,6 +154,9 @@ export default memo(function TransactionList({ transactions, categories, onChang
       [t.description, categoryPt(t.category), accountText(t)].some((s) => s?.toLowerCase().includes(q)))
   }, [visible, query])
   const filtered = useMemo(() => applyFilters(searched, filters, label), [searched, filters])
+
+  // Trocar a ordem não faz a página pular (ver sortScroll.js)
+  const { sort, setSort, minHeight: sortHeight } = useSortWithoutJump(DEFAULT_SORT, filtered, resultsRef)
 
   // Opções das listas: do mês inteiro, para não sumirem ao filtrar
   const categoryOptions = useMemo(() => optionsOf(transactions, (t) => label(t).category), [transactions])
@@ -254,7 +257,8 @@ export default memo(function TransactionList({ transactions, categories, onChang
 
 
       {/* Resultados: mantêm a altura enquanto se digita um filtro (ver `holding`) */}
-      <div ref={resultsRef} className="space-y-4" style={holding ? { minHeight: heldHeight.current } : undefined}>
+      <div ref={resultsRef} className={cn('space-y-4', anchorClass)}
+        style={{ minHeight: Math.max(holding ? heldHeight.current : 0, sortHeight) || undefined }}>
       {/* Celular: lista por dia (ou corrida, se ordenada por outra coluna) */}
       {!wide && (byDay ? (
       <div className="space-y-5">

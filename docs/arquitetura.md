@@ -368,6 +368,12 @@ dos componentes ficam presas a um atributo `data-theme=dark` que o app nunca apl
   lista por dia abaixo disso, ou corrida quando ordenada por outra coluna que não a data), e o menu de categoria de cada linha só é criado ao ser
   aberto. Gráfico, categorias e lista são memorizados (`memo`) e só re-renderizam
   quando os dados mudam.
+- **Ordenar sem a página pular** (`sortScroll.js`, na lista de transações e na de
+  movimentações dos investimentos): os resultados têm `overflow-anchor: none`, porque, ao
+  reordenar, o React move as linhas e o navegador rolava a página atrás da linha que usava
+  de âncora. E, ao trocar a ordem, eles mantêm a altura que tinham até a lista mudar (no
+  celular, a lista corrida é mais curta que a agrupada por dia e, no fim da página, o
+  navegador subiria a tela).
 - **Detalhes da transação** (`TransactionDetail.jsx`): clicar numa linha (ou na
   descrição, pelo teclado) abre um modal que busca `GET /api/transactions/<id>`. O
   botão voltar do celular fecha o modal em vez de sair do app (`back.js`): pelo
