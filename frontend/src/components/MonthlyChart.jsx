@@ -62,7 +62,8 @@ export default function MonthlyChart({ series, selected, kind = 'expenses', labe
             </text>
           )}
         />
-        <YAxis tickLine={false} axisLine={false} width={72} tickFormatter={(v) => axisMoney(v, max)} />
+        {/* no celular, sem a escala: as colunas ganham a largura e os rótulos dão os valores */}
+        <YAxis hide={!wide} tickLine={false} axisLine={false} width={72} tickFormatter={(v) => axisMoney(v, max)} />
         <ChartTooltip
           cursor={{ fill: 'var(--muted)', radius: 6 }}
           content={

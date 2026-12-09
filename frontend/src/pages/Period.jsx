@@ -9,11 +9,9 @@ import { categoriesText, categoryExpenses } from '../categorySeries'
 import { CLEAR, EMPTY_FILTERS } from '../filters'
 import { money, monthShort, monthTitle } from '../format'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -40,7 +38,7 @@ export default function Period({ profile }) {
   const [mode, setMode] = useState('total')  // 'total' (acumulado) ou 'avg' (média mensal)
   // Contar as extraordinárias nos totais: entradas em receitas, saídas em despesas
   const [withExtra, setWithExtra] = useState(false)
-  const [table, setTable] = useState(false)
+  const [chartKind, setChartKind] = useState('expenses')  // colunas do gráfico: 'expenses' ou 'result'
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [, startTransition] = useTransition()
   // Cache por período (promessas): voltar a um período já visto é instantâneo
@@ -90,6 +88,23 @@ export default function Period({ profile }) {
   const byCategory = useMemo(() => (data && filters.categories.length
     ? categoryExpenses(data.series, filters.categories) : null), [data, filters.categories])
   const categoryText = categoriesText(filters.categories)
+  // Gráfico: as colunas do mês (despesas ou resultado; com categoria filtrada, as despesas
+  // dela, com a média mensal do período, a mesma conta do modo "Média mensal") e, sem
+  // categoria, o resultado acumulado
+  const chart = useMemo(() => {
+    if (!data) return null
+    let accumulated = 0
+    const series = byCategory ? byCategory.map((s) => ({ month: s.month, value: s.expenses }))
+      : data.series.map((s) => {
+        const result = Math.round((s.income - s.expenses) * 100) / 100
+        accumulated += result
+        return { month: s.month, value: chartKind === 'result' ? result : s.expenses,
+          accumulated: Math.round(accumulated * 100) / 100, income: s.income, expenses: s.expenses }
+      })
+    const average = byCategory
+      ? Math.round((byCategory.reduce((sum, s) => sum + s.expenses, 0) / n) * 100) / 100 : null
+    return { series, average }
+  }, [data, byCategory, chartKind, n])
   const categoryTotals = useMemo(
     () => (data ? data.summary.categories.map((c) => ({ ...c, total: per(c.total) })) : []), [data, per])
 
@@ -156,20 +171,23 @@ export default function Period({ profile }) {
         <section className="grid gap-4 lg:grid-cols-5">
           <Card className="lg:col-span-3">
             <CardHeader>
-              <CardTitle>{byCategory ? `Despesas em ${categoryText}` : 'Despesas e resultado acumulado'}</CardTitle>
-              <CardDescription>
-                {byCategory ? 'Por mês · clique de novo na categoria para voltar ao resultado'
-                  : 'As despesas de cada mês e o resultado acumulado desde o início do período'}
-              </CardDescription>
-              <CardAction>
-                <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
-              </CardAction>
+              <CardTitle>{byCategory ? `Despesas em ${categoryText}`
+                : chartKind === 'result' ? 'Resultado do mês e acumulado' : 'Despesas e resultado acumulado'}</CardTitle>
+              {!byCategory && (
+                <CardAction>
+                  <Tabs value={chartKind} onValueChange={setChartKind}>
+                    <TabsList aria-label="O que mostrar nas colunas do gráfico">
+                      <TabsTrigger value="expenses">Despesas</TabsTrigger>
+                      <TabsTrigger value="result">Resultado</TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                </CardAction>
+              )}
             </CardHeader>
-            <CardContent>
-              {byCategory ? (table ? <CategoryMonthsTable series={byCategory} label={categoryText} months={n} />
-                : <PeriodChart series={byCategory} expensesLabel={`Despesas em ${categoryText}`} />)
-                : table ? <MonthsTable series={data.series} summary={summary} months={n} />
-                  : <PeriodChart series={data.series} />}
+            {/* flex-1: o gráfico estica até a altura do cartão de categorias, sem sobra embaixo */}
+            <CardContent className="flex-1">
+              <PeriodChart series={chart.series} kind={byCategory ? 'expenses' : chartKind} average={chart.average}
+                label={byCategory ? `Despesas em ${categoryText}` : chartKind === 'result' ? 'Resultado do mês' : 'Despesas do mês'} />
             </CardContent>
           </Card>
           <Card className="lg:col-span-2">
@@ -314,88 +332,6 @@ function MonthSelect({ label, months, value, format, short, current, onChange })
 }
 
 // Tabela mês a mês, com o resultado acumulado, o total e a média do período
-// Despesas das categorias filtradas, mês a mês, com o total e a média do período
-function CategoryMonthsTable({ series, label, months }) {
-  const total = series.reduce((s, m) => s + m.expenses, 0)
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Mês</TableHead>
-          <TableHead className="text-right">Despesas em {label}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {series.map((s) => (
-          <TableRow key={s.month}>
-            <TableCell>{monthShort(s.month)}</TableCell>
-            <TableCell className="tabular text-right">{money(s.expenses)}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-      <TableFooter>
-        <TableRow>
-          <TableCell>Total</TableCell>
-          <TableCell className="tabular text-right">{money(total)}</TableCell>
-        </TableRow>
-        <TableRow>
-          <TableCell>Média ({months} {months === 1 ? 'mês' : 'meses'})</TableCell>
-          <TableCell className="tabular text-right">{money(total / months)}</TableCell>
-        </TableRow>
-      </TableFooter>
-    </Table>
-  )
-}
-
-function MonthsTable({ series, summary, months }) {
-  let running = 0
-  const total = summary.income - summary.expenses
-  const cell = (v, extra) => <TableCell className={cn('tabular text-right', v < 0 && 'text-negative', extra)}>{money(v)}</TableCell>
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Mês</TableHead>
-          <TableHead className="text-right">Receitas</TableHead>
-          <TableHead className="text-right">Despesas</TableHead>
-          <TableHead className="text-right">Resultado</TableHead>
-          <TableHead className="text-right">Acumulado</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {series.map((s) => {
-          running += s.income - s.expenses
-          return (
-            <TableRow key={s.month}>
-              <TableCell>{monthShort(s.month)}</TableCell>
-              {cell(s.income)}
-              {cell(s.expenses)}
-              {cell(s.income - s.expenses)}
-              {cell(running)}
-            </TableRow>
-          )
-        })}
-      </TableBody>
-      <TableFooter>
-        <TableRow>
-          <TableCell>Total</TableCell>
-          {cell(summary.income)}
-          {cell(summary.expenses)}
-          {cell(total)}
-          <TableCell />
-        </TableRow>
-        <TableRow>
-          <TableCell>Média ({months} {months === 1 ? 'mês' : 'meses'})</TableCell>
-          {cell(summary.income / months)}
-          {cell(summary.expenses / months)}
-          {cell(total / months)}
-          <TableCell />
-        </TableRow>
-      </TableFooter>
-    </Table>
-  )
-}
-
 function PeriodSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Carregando">
