@@ -65,14 +65,14 @@ export default function MonthlyChart({ series, selected, kind = 'expenses', labe
         {/* no celular, sem a escala: as colunas ganham a largura e os rótulos dão os valores */}
         <YAxis hide={!wide} tickLine={false} axisLine={false} width={72} tickFormatter={(v) => axisMoney(v, max)} />
         <ChartTooltip
-          cursor={{ fill: 'var(--muted)', radius: 6 }}
+          cursor={{ fill: 'var(--muted)' }}
           content={
             <ChartTooltipContent
               className="min-w-52"
               labelFormatter={(_, payload) => monthTitle(payload[0].payload.month)}
               formatter={(value, name, item) => (
                 <>
-                  <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: colorOf(value) }} />
+                  <span className="size-2.5 shrink-0 " style={{ background: colorOf(value) }} />
                   <span className="flex flex-1 justify-between gap-4">
                     <span className="text-muted-foreground">{label}</span>
                     <span className="tabular font-medium text-foreground">{result ? signed(value) : money(value)}</span>
@@ -98,7 +98,7 @@ export default function MonthlyChart({ series, selected, kind = 'expenses', labe
           }
         />
         {/* radius nas pontas: num resultado negativo, o Recharts inverte a barra e o arredondamento vai junto */}
-        <Bar dataKey="value" fill="var(--color-value)" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false}>
+        <Bar dataKey="value" fill="var(--color-value)" radius={0} maxBarSize={36} isAnimationActive={false}>
           {result && series.map((s) => <Cell key={s.month} fill={resultColor(s.value)} />)}
           <LabelList dataKey="value" content={(p) => (
             <BarLabel {...p} labeled={labeled} format={format} fill={result ? resultColor(p.value) : 'var(--muted-foreground)'} />)} />

@@ -11,8 +11,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Finanças" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="theme-color" content="#f8fafc" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="theme-color" content="#0d172f" />
     <script>
       // Aplica o tema antes de pintar a página (evita piscar claro→escuro).
       // Mesma regra de src/theme.js: escolha salva ou, sem escolha, a do sistema.
@@ -21,8 +21,8 @@
         try { t = localStorage.getItem('financas.theme') } catch (e) {}
         if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         document.documentElement.dataset.theme = t
-        // cor da barra de status no app instalado (a mesma do fundo; ver THEME_COLORS em theme.js)
-        document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0a0a0a' : '#f8fafc'
+        // cor da barra de status no app instalado (a do cabeçalho; ver THEME_COLORS em theme.js)
+        document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#030713' : '#0d172f'
       })()
     </script>
   </head>

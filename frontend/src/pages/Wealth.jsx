@@ -122,7 +122,7 @@ export default function Wealth({ profile }) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm text-muted-foreground">Patrimônio</p>
-          <h1 className="text-2xl font-semibold tracking-tight">{periodText}</h1>
+          <h1 className="display text-3xl">{periodText}</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             Para onde foi o resultado de cada mês: economizado, investido, gasto em algo
             extraordinário (carro, imóvel, empréstimo) ou o que ficou em conta.
@@ -141,15 +141,15 @@ export default function Wealth({ profile }) {
             <span className="block">investimentos {money(net.investments)}</span>
             <span className="block">+ contas {money(net.accounts)}</span>
           </>} />
-        <Stat icon={PiggyBank} iconClass="text-[var(--saved)]" label="Economizado" value={signed(saved)}
+        <Stat icon={PiggyBank} accent="var(--saved)" label="Economizado" value={signed(saved)}
           valueClass={saved >= 0 ? 'text-positive' : 'text-negative'}
           note="receitas − despesas, sem as extraordinárias" />
-        <Stat icon={Sparkles} iconClass="text-[var(--extraordinary)]" label="Extraordinário" value={signed(-extra)}
+        <Stat icon={Sparkles} accent="var(--extraordinary)" label="Extraordinário" value={signed(-extra)}
           valueClass={extra > 0 ? 'text-negative' : 'text-positive'}  // extra = saídas − entradas
           note={extra >= 0 ? 'saídas − entradas extraordinárias' : 'entrou mais do que saiu'} />
         {/* extra = saídas − entradas; no resultado, o extraordinário entra com o sinal do
             gráfico (+ entrou, − saiu): o quanto o patrimônio mudou no período */}
-        <Stat icon={TrendingUp} label="Resultado do ano" value={signed(saved - extra)}
+        <Stat icon={TrendingUp} accent={saved - extra >= 0 ? 'var(--positive)' : 'var(--negative)'} label="Resultado do ano" value={signed(saved - extra)}
           valueClass={saved - extra >= 0 ? 'text-positive' : 'text-negative'}
           note={<>
             <span className="block">economizado {signed(saved)}</span>

@@ -63,43 +63,48 @@ export default function App() {
 
   return (
     <div className="min-h-svh">
-      <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur supports-backdrop-filter:bg-background/70">
+      {/* Cabeçalho escuro nos dois temas, com o volt de destaque e uma faixa colorida embaixo */}
+      <header className="sticky top-0 z-30 bg-header text-header-foreground">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
-          <div className="flex items-center gap-2 font-semibold">
-            <span className="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground">
-              <Wallet className="size-4" />
+          <div className="flex items-center gap-2.5">
+            <span className="grid size-7 -skew-x-12 place-items-center bg-brand text-brand-foreground">
+              <Wallet className="size-4 skew-x-12" />
             </span>
-            Finanças
+            <span className="display -skew-x-6 text-xl tracking-wider">Finanças</span>
           </div>
 
           {/* Telas maiores: abas, perfil e tema visíveis */}
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav className="hidden h-full items-stretch md:flex">
             {PAGES.map((p) => (
-              <Button key={p.id} variant={page === p.id ? 'secondary' : 'ghost'} size="sm" onClick={() => setPage(p.id)}>
+              <button key={p.id} type="button" onClick={() => setPage(p.id)} aria-current={page === p.id ? 'page' : undefined}
+                className={cn('display relative px-4 text-sm tracking-wider transition-colors',
+                  'after:absolute after:inset-x-2 after:bottom-0 after:h-1 after:-skew-x-12 after:bg-brand after:transition-transform',
+                  'focus-visible:bg-white/10 focus-visible:outline-none',
+                  page === p.id ? 'text-brand after:scale-x-100' : 'text-header-foreground/70 after:scale-x-0 hover:text-header-foreground')}>
                 {p.label}
-              </Button>
+              </button>
             ))}
           </nav>
           <div className="ml-auto hidden items-center gap-2 md:flex">
             {profiles.length > 1 && (
               <Select value={profile.id} onValueChange={(id) => choose(profiles.find((p) => p.id === id))}>
-                <SelectTrigger size="sm" className="w-40" aria-label="Perfil"><SelectValue /></SelectTrigger>
+                <SelectTrigger size="sm" className="w-40 border-white/20 bg-white/5 text-header-foreground hover:bg-white/10 dark:bg-white/5 dark:hover:bg-white/10" aria-label="Perfil"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {profiles.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             )}
-            <Button variant="ghost" size="icon-sm" onClick={toggleTheme} aria-label={themeLabel} title={themeLabel}>
+            <Button variant="ghost" size="icon-sm" className="text-header-foreground hover:bg-white/10 hover:text-brand dark:hover:bg-white/10" onClick={toggleTheme} aria-label={themeLabel} title={themeLabel}>
               <ThemeIcon />
             </Button>
           </div>
 
           {/* Celular: tudo num menu */}
           <div className="ml-auto flex items-center gap-2 md:hidden">
-            <span className="text-sm text-muted-foreground">{PAGES.find((p) => p.id === page).label}</span>
+            <span className="display text-sm tracking-wider text-brand">{PAGES.find((p) => p.id === page).label}</span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon-sm" aria-label="Menu"><Menu /></Button>
+                <Button variant="ghost" size="icon-sm" className="border border-white/20 text-header-foreground hover:bg-white/10 hover:text-brand dark:hover:bg-white/10" aria-label="Menu"><Menu /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
                 {PAGES.map((p) => (
@@ -128,6 +133,7 @@ export default function App() {
             </DropdownMenu>
           </div>
         </div>
+        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-linear-to-r from-brand via-income to-expense" aria-hidden="true" />
       </header>
 
       {profile.readOnly && (

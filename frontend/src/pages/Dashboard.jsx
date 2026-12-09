@@ -180,11 +180,11 @@ export default function Dashboard({ profile, goToSettings }) {
         className={cn('space-y-6 transition-opacity duration-200', loading && 'pointer-events-none opacity-50')}>
       {/* Indicadores */}
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat icon={ArrowUpRight} iconClass="text-income" label={avgIncome ? 'Receitas (média 12 meses)' : 'Receitas'}
+        <Stat icon={ArrowUpRight} accent="var(--income)" label={avgIncome ? 'Receitas (média 12 meses)' : 'Receitas'}
           value={money(income)} note={prev && <Delta now={income} before={incomeOf(prev)} month={prev.month} />} />
-        <Stat icon={ArrowDownRight} iconClass="text-expense" label="Despesas" value={money(summary.expenses)}
+        <Stat icon={ArrowDownRight} accent="var(--expense)" label="Despesas" value={money(summary.expenses)}
           note={prev && <Delta now={summary.expenses} before={prev.expenses} month={prev.month} />} />
-        <Stat icon={Scale} label="Resultado" value={`${result >= 0 ? '+' : '−'} ${money(Math.abs(result))}`}
+        <Stat icon={Scale} accent={result >= 0 ? 'var(--positive)' : 'var(--negative)'} label="Resultado" value={`${result >= 0 ? '+' : '−'} ${money(Math.abs(result))}`}
           valueClass={result >= 0 ? 'text-positive' : 'text-negative'}
           note={avgIncome ? 'média de receitas − despesas' : 'receitas − despesas'} />
         <Stat icon={Wallet} label="Saldo em contas" value={money(balance.value)}
@@ -225,14 +225,14 @@ export default function Dashboard({ profile, goToSettings }) {
 
       {/* Contas */}
       <section>
-        <h2 className="mb-3 text-sm font-medium text-muted-foreground">Contas conectadas</h2>
+        <h2 className="display mb-3 text-sm tracking-wider text-muted-foreground">Contas conectadas</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {accounts.map((a) => {
             const Icon = ACCOUNT_ICON[a.type] ?? Wallet
             return (
               <Card key={a.id} className="py-4">
                 <CardContent className="flex items-center gap-3 px-4">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted">
+                  <span className="grid size-10 shrink-0 place-items-center bg-muted">
                     <Icon className="size-5 text-muted-foreground" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -281,7 +281,7 @@ function MonthPicker({ months: withData, value, onChange }) {
       </Button>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger aria-label="Escolher mês"
-          className="h-auto border-0 bg-transparent px-1 text-2xl font-semibold tracking-tight shadow-none dark:bg-transparent dark:hover:bg-transparent">
+          className="display h-auto border-0 bg-transparent px-1 text-3xl shadow-none dark:bg-transparent dark:hover:bg-transparent">
           <SelectValue>{monthTitle(value)}</SelectValue>
         </SelectTrigger>
         <SelectContent position="popper" align="start" className="max-h-96">

@@ -127,7 +127,7 @@ export default function Period({ profile }) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm text-muted-foreground">Acumulado</p>
-          <h1 className="text-2xl font-semibold tracking-tight">{periodText}</h1>
+          <h1 className="display text-3xl">{periodText}</h1>
         </div>
         {/* o seletor mostra na hora o período pedido, antes de os dados chegarem */}
         {/* outro período: o filtro de data da lista (meses, datas) era do anterior */}
@@ -154,15 +154,15 @@ export default function Period({ profile }) {
         </div>
 
         <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <Stat icon={ArrowUpRight} iconClass="text-income" label={avg ? 'Receitas por mês' : 'Receitas'}
+          <Stat icon={ArrowUpRight} accent="var(--income)" label={avg ? 'Receitas por mês' : 'Receitas'}
             value={money(income)} note={avgNote(summary.income)} />
-          <Stat icon={ArrowDownRight} iconClass="text-expense" label={avg ? 'Despesas por mês' : 'Despesas'}
+          <Stat icon={ArrowDownRight} accent="var(--expense)" label={avg ? 'Despesas por mês' : 'Despesas'}
             value={money(expenses)} note={avgNote(summary.expenses)} />
-          <Stat icon={Scale} label={avg ? 'Resultado por mês' : 'Resultado'} value={signed(result)}
+          <Stat icon={Scale} accent={result >= 0 ? 'var(--positive)' : 'var(--negative)'} label={avg ? 'Resultado por mês' : 'Resultado'} value={signed(result)}
             valueClass={result >= 0 ? 'text-positive' : 'text-negative'}
             note={avg ? `${signed(summary.income - summary.expenses)} no período`
               : `média de ${signed((summary.income - summary.expenses) / n)} por mês`} />
-          <Stat icon={PiggyBank} iconClass="text-[var(--saved)]" label="Guardado das receitas"
+          <Stat icon={PiggyBank} accent="var(--saved)" label="Guardado das receitas"
             value={savingRate == null ? '—' : `${savingRate}%`}
             valueClass={savingRate != null && savingRate < 0 ? 'text-negative' : undefined}
             note="resultado ÷ receitas do período" />

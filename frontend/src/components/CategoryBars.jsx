@@ -76,11 +76,11 @@ export default memo(function CategoryBars({ categories: raw, selected = NONE, on
                 </span>
               </span>
             </div>
-            <div className="relative h-2 rounded-full bg-muted">
-              <div className={cn('h-full rounded-full', signed && c.net > 0 ? 'bg-income' : 'bg-expense')}
+            <div className="relative h-2.5 bg-muted">
+              <div className={cn('h-full', signed && c.net > 0 ? 'bg-income' : 'bg-expense')}
                 style={{ width: `${(c.total / max) * 100}%` }} />
               {average > 0 && (
-                <div className="absolute -top-0.5 h-3 w-0.5 -translate-x-1/2 rounded-full bg-foreground/70"
+                <div className="absolute -top-1 h-4.5 w-0.5 -translate-x-1/2 bg-foreground/80"
                   style={{ left: `${(average / max) * 100}%` }} />
               )}
             </div>

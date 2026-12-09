@@ -54,14 +54,14 @@ export default function PeriodChart({ series, kind = 'expenses', label, average 
         {/* escala do acumulado escondida: os rótulos da linha já dão os valores */}
         {line && <YAxis yAxisId="accumulated" orientation="right" hide />}
         <ChartTooltip
-          cursor={{ fill: 'var(--muted)', radius: 6 }}
+          cursor={{ fill: 'var(--muted)' }}
           content={
             <ChartTooltipContent
               className="min-w-56"
               labelFormatter={(_, payload) => monthTitle(payload[0].payload.month)}
               formatter={(value, name, item, index) => (
                 <>
-                  <span className="size-2.5 shrink-0 rounded-[2px]"
+                  <span className="size-2.5 shrink-0 "
                     style={{ background: name === 'value' ? colorOf(value) : item.color }} />
                   <span className="flex flex-1 justify-between gap-4">
                     <span className="text-muted-foreground">{config[name]?.label ?? name}</span>
@@ -92,7 +92,7 @@ export default function PeriodChart({ series, kind = 'expenses', label, average 
           }
         />
         {/* radius nas pontas: num resultado negativo, o Recharts inverte a coluna e o arredondamento vai junto */}
-        <Bar yAxisId="value" dataKey="value" fill="var(--color-value)" radius={[4, 4, 0, 0]} maxBarSize={28}
+        <Bar yAxisId="value" dataKey="value" fill="var(--color-value)" radius={0} maxBarSize={28}
           isAnimationActive={false}>
           {result && series.map((s) => <Cell key={s.month} fill={resultColor(s.value)} />)}
           <LabelList dataKey="value" content={({ x, y, width, height, value, index }) => labeled(index) && value != null && (

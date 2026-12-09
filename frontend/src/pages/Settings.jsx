@@ -53,7 +53,7 @@ export default function Settings({ profile }) {
   return (
     <>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Conexões bancárias</h1>
+        <h1 className="display text-3xl">Conexões bancárias</h1>
         <p className="text-sm text-muted-foreground">{profile.name}</p>
       </div>
 

@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react'
 // ao clicar no botão, a escolha fica salva neste navegador.
 // O script em index.html aplica o tema inicial antes da renderização.
 const STORAGE_KEY = 'financas.theme'
-// Cor da barra de status no app instalado: o --background de cada tema (index.css)
-const THEME_COLORS = { light: '#f8fafc', dark: '#0a0a0a' }
+// Cor da barra de status no app instalado: o --header de cada tema (index.css)
+const THEME_COLORS = { light: '#0d172f', dark: '#030713' }
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 
 function saved() {

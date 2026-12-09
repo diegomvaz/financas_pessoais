@@ -69,14 +69,14 @@ export default function WealthChart({ series }) {
         <YAxis yAxisId="net_worth" orientation="right" domain={['auto', 'auto']} hide />
         <ReferenceLine yAxisId="bars" y={0} stroke="var(--border)" />
         <ChartTooltip
-          cursor={{ fill: 'var(--muted)', radius: 6 }}
+          cursor={{ fill: 'var(--muted)' }}
           content={
             <ChartTooltipContent
               className="min-w-56"
               labelFormatter={(_, payload) => monthTitle(payload[0].payload.month)}
               formatter={(value, name, item, index) => (
                 <>
-                  <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: item.color }} />
+                  <span className="size-2.5 shrink-0 " style={{ background: item.color }} />
                   <span className="flex flex-1 justify-between gap-4">
                     <span className="text-muted-foreground">
                       {WEALTH_SERIES[name]?.label ?? name}
@@ -105,10 +105,10 @@ export default function WealthChart({ series }) {
         />
         <ChartLegend content={<ChartLegendContent />} itemSorter={(item) => ORDER.indexOf(item.dataKey)} />
         {/* radius nas pontas: em valores negativos, o Recharts inverte a barra e o arredondamento vai junto */}
-        <Bar yAxisId="bars" dataKey="result" fill="var(--color-result)" radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false}>
+        <Bar yAxisId="bars" dataKey="result" fill="var(--color-result)" radius={0} maxBarSize={18} isAnimationActive={false}>
           <LabelList dataKey="result" content={(p) => <BarLabel {...p} show={show.result} />} />
         </Bar>
-        <Bar yAxisId="bars" dataKey="extraFlow" fill="var(--color-extraFlow)" radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false}>
+        <Bar yAxisId="bars" dataKey="extraFlow" fill="var(--color-extraFlow)" radius={0} maxBarSize={18} isAnimationActive={false}>
           <LabelList dataKey="extraFlow" content={(p) => <BarLabel {...p} show={show.extraFlow} />} />
         </Bar>
         <Line yAxisId="net_worth" dataKey="net_worth" type="linear" stroke="var(--color-net_worth)" strokeWidth={2}
