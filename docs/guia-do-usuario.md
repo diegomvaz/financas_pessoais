@@ -100,7 +100,7 @@ A página **Acumulado** soma um período inteiro, com as mesmas regras da visão
 - **Acumulado / Média mensal**: mostra os valores somados no período ou divididos pelo
   número de meses. A média conta os meses do período a partir do primeiro com dados e
   até o mês atual, para meses sem histórico ou ainda por vir não puxarem a média para
-  baixo. O número de meses aparece embaixo do título.
+  baixo. O número de meses aparece ao passar o mouse em **Média mensal**.
 - **Incluir extraordinárias**: desligado (o padrão), as transações marcadas como
   extraordinárias ficam fora, como na visão Mensal. Ligado, as entradas extraordinárias
   contam como receita e as saídas como despesa, cada uma na sua categoria, e deixam de

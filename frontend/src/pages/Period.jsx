@@ -109,9 +109,6 @@ export default function Period({ profile }) {
         <div>
           <p className="text-sm text-muted-foreground">Acumulado</p>
           <h1 className="text-2xl font-semibold tracking-tight">{periodText}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Média mensal sobre {monthsText} (do primeiro mês com dados até o atual)
-          </p>
         </div>
         {/* o seletor mostra na hora o período pedido, antes de os dados chegarem */}
         {/* outro período: o filtro de data da lista (meses, datas) era do anterior */}
@@ -121,14 +118,15 @@ export default function Period({ profile }) {
 
       <div aria-busy={loading || undefined}
         className={cn('space-y-6 transition-opacity duration-200', loading && 'pointer-events-none opacity-50')}>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        {/* no celular, um embaixo do outro, com o interruptor em cima; nas telas largas, lado a lado */}
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
           <Tabs value={mode} onValueChange={setMode}>
             <TabsList aria-label="Como mostrar os valores">
               <TabsTrigger value="total" title="Somado no período">Acumulado</TabsTrigger>
               <TabsTrigger value="avg" title={`Total do período dividido por ${monthsText}`}>Média mensal</TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="flex items-center gap-2" title="Valores grandes e pontuais (carro, imóvel, empréstimo): ligado, as entradas contam como receita e as saídas como despesa">
+          <div className="order-first flex items-center gap-2 sm:order-none" title="Valores grandes e pontuais (carro, imóvel, empréstimo): ligado, as entradas contam como receita e as saídas como despesa">
             <Switch id="with-extraordinary" size="sm" checked={withExtra} onCheckedChange={setWithExtra} />
             <Label htmlFor="with-extraordinary" className="cursor-pointer text-sm font-normal text-muted-foreground">
               Incluir extraordinárias
