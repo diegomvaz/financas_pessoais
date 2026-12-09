@@ -1,6 +1,7 @@
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { axisMoney, money, monthShort, monthTitle } from '../format'
+import { useMediaQuery } from '../media'
 
 // Resultado x despesas por mês (colunas agrupadas). O resultado é receitas − despesas,
 // com as receitas que a série trouxer (a média de 12 meses ou as do mês) e pode ser
@@ -15,16 +16,17 @@ const baseConfig = {
 const resultColor = (v) => (v < 0 ? 'var(--negative)' : 'var(--positive)')
 const signed = (v) => `${v >= 0 ? '+' : '−'} ${money(Math.abs(v))}`
 
-// Rótulos nas duas colunas de cada mês (12 meses no computador, 6 no celular), valor curto: o resultado com
-// sinal ("+3,2 mil"), acima da coluna e, num resultado negativo, logo acima do zero (de
-// onde a coluna desce), para não cair sobre os meses do eixo; as despesas acima da coluna,
-// em cinza. Contorno na cor do card para ficar legível sobre a grade.
+// Rótulos nas duas colunas, em até 6 meses (4 no celular): com mais meses, um a cada
+// tantos, contando do último (o mês escolhido), que sempre tem. Valor curto: o resultado
+// com sinal ("+3,2 mil"), acima da coluna e, num resultado negativo, logo acima do zero
+// (de onde a coluna desce), para não cair sobre os meses do eixo; as despesas acima da
+// coluna, em cinza. Contorno na cor do card para ficar legível sobre a grade.
 const short = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
 const shortSigned = (v) => `${v < 0 ? '−' : '+'}${short.format(Math.abs(v))}`
 const LABEL = { fontSize: 10, fontWeight: 500, stroke: 'var(--card)', strokeWidth: 3, paintOrder: 'stroke' }
 
-function BarLabel({ x, y, width, height, value, format, fill }) {
-  if (value == null) return null
+function BarLabel({ x, y, width, height, value, index, labeled, format, fill }) {
+  if (value == null || !labeled(index)) return null
   return (
     <text {...LABEL} x={x + width / 2} y={Math.min(y, y + height) - 5} textAnchor="middle" fill={fill}>
       {format(value)}
@@ -40,6 +42,10 @@ export default function MonthlyChart({ series, selected, incomeLabel = 'Receitas
   const max = Math.max(0, ...data.flatMap((s) => [only ? 0 : Math.abs(s.result), s.expenses]))
   const config = only ? { expenses: { ...baseConfig.expenses, label: expensesLabel } } : baseConfig
   const order = Object.keys(config)
+  const wide = useMediaQuery('(min-width: 768px)')
+  const last = data.length - 1
+  const step = Math.ceil(data.length / (wide ? 6 : 4))
+  const labeled = (index) => (last - index) % step === 0
 
   return (
     <ChartContainer config={config} className="aspect-auto h-full min-h-64 w-full">
@@ -97,12 +103,12 @@ export default function MonthlyChart({ series, selected, incomeLabel = 'Receitas
         {!only && (
           <Bar dataKey="result" fill="var(--color-result)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
             {data.map((s) => <Cell key={s.month} fill={resultColor(s.result)} />)}
-            <LabelList dataKey="result" content={(p) => <BarLabel {...p} format={shortSigned} fill={resultColor(p.value)} />} />
+            <LabelList dataKey="result" content={(p) => <BarLabel {...p} labeled={labeled} format={shortSigned} fill={resultColor(p.value)} />} />
           </Bar>
         )}
         <Bar dataKey="expenses" fill="var(--color-expenses)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
           <LabelList dataKey="expenses" content={(p) => (
-            <BarLabel {...p} format={(v) => short.format(v)} fill="var(--muted-foreground)" />)} />
+            <BarLabel {...p} labeled={labeled} format={(v) => short.format(v)} fill="var(--muted-foreground)" />)} />
         </Bar>
       </BarChart>
     </ChartContainer>
