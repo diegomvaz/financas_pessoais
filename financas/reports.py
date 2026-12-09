@@ -327,7 +327,7 @@ def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12,
     """Visão de patrimônio: para onde foi o dinheiro em cada mês, até `until` (inclusive).
 
     Por mês: o resultado da visão mensal (receitas − despesas, com as receitas do
-    mês), a média de receitas de 12 meses (`income_avg`, a mesma do painel, para a
+    mês), a média de receitas do período (`income_avg`, ver `_flat_income_average`, para a
     tela mostrar o resultado pela média), o investido (aplicado − resgatado), o extraordinário
     (saídas − entradas) e a sobra = resultado − investido − extraordinário, o que
     ficou (ou saiu) do dinheiro em conta. A sobra é uma aproximação: compras no
@@ -352,7 +352,7 @@ def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12,
         (profile, keys[0]),
     ).fetchall()
     by_month = {r["month"]: r for r in rows}
-    avg = {m["month"]: m["income_avg"] for m in monthly_series(conn, profile, until, months)}
+    avg = _flat_income_average(keys, by_month)
     series = []
     for k in keys:
         r = by_month.get(k)
@@ -368,6 +368,24 @@ def wealth(conn: sqlite3.Connection, profile: str, until: str, months: int = 12,
         conn, profile, f"{_IS_EXTRAORDINARY} AND substr(t.date, 1, 7) BETWEEN ? AND ?", (keys[0], keys[-1]))
     return {"series": series, "extraordinary": extraordinary,
             "movements": investment_movements(conn, profile, keys[0], keys[-1])}
+
+
+def _flat_income_average(keys: list[str], by_month: dict) -> dict[str, float]:
+    """A média de receitas do Patrimônio: o total do período dividido pelos meses dele.
+
+    A mesma em todos os meses, a partir do primeiro com dados (antes dele, zero: não
+    havia histórico). Assim a soma das médias é o total das receitas, e o economizado
+    somado mês a mês pela média bate com o das receitas do mês. Os centavos do
+    arredondamento ficam no último mês, para a soma ser exata.
+    """
+    # by_month pode trazer meses depois do período (parcelas futuras): ficam de fora
+    first = min((k for k in by_month if k <= keys[-1]), default=keys[-1])
+    with_data = [k for k in keys if k >= first]
+    total = round(sum(r["income"] for k, r in by_month.items() if k in with_data), 2)
+    each = round(total / len(with_data), 2)
+    avg = {k: (each if k in with_data else 0) for k in keys}
+    avg[keys[-1]] = round(total - each * (len(with_data) - 1), 2)
+    return avg
 
 
 def _net_worth_by_month(conn: sqlite3.Connection, profile: str, series: list[dict], by_month: dict,

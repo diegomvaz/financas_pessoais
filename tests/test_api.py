@@ -464,11 +464,15 @@ def test_period_average_months_and_validation(client):
     assert get(client, "/api/period", "outro").status_code == 404
 
 
-def test_wealth_brings_income_average_like_dashboard(client):
+def test_wealth_income_average_is_the_period_total_split_by_month(client):
     w = get(client, "/api/wealth?month=2026-11", "pessoal").json["series"]
-    d = get(client, "/api/dashboard?month=2026-11", "pessoal").json["series"]
-    avg = {s["month"]: s["income_avg"] for s in d}
-    assert all(s["income_avg"] == avg[s["month"]] for s in w if s["month"] in avg)
+    with_data = [s for s in w if s["month"] >= min(s["month"] for s in w if s["income"] or s["expenses"])]
+    assert len(with_data) < len(w)  # o teste cobre meses sem histórico no começo
+    # antes do primeiro mês com dados, zero; depois, a mesma média (os centavos no último)
+    assert all(s["income_avg"] == 0 for s in w if s not in with_data)
+    assert len({s["income_avg"] for s in with_data[:-1]}) <= 1
+    # a soma das médias é o total das receitas: o economizado pela média bate com o do mês
+    assert round(sum(s["income_avg"] for s in w), 2) == round(sum(s["income"] for s in w), 2)
 
 
 def test_categories_only_with_transactions(client):

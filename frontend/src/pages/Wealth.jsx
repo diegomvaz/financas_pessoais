@@ -207,7 +207,7 @@ export default function Wealth({ profile }) {
 
 function MonthsTable({ series, avgIncome }) {
   const cols = [
-    ['income', avgIncome ? 'Receitas (média 12 meses)' : 'Receitas'], ['expenses', 'Despesas'], ['result', 'Economizado'],
+    ['income', avgIncome ? 'Receitas (média do período)' : 'Receitas'], ['expenses', 'Despesas'], ['result', 'Economizado'],
     ['invested', 'Investido'], ['extraordinary', 'Extraordinário'], ['free', 'Sobra'],
     ['net_worth', 'Patrimônio'],
   ]

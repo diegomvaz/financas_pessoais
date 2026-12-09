@@ -17,8 +17,9 @@ export function useIncomeMode() {
 
 const round2 = (v) => Math.round(v * 100) / 100
 
-// Série do Patrimônio (GET /api/wealth) com as receitas pela média: o economizado de
-// cada mês passa a ser média de receitas − despesas, o mesmo resultado da visão Mensal, e a
+// Série do Patrimônio (GET /api/wealth) com as receitas pela média do período (o total
+// dividido pelos meses, a mesma em todos): o economizado de cada mês passa a ser média de
+// receitas − despesas, e somado nos 12 meses dá o mesmo que pelas receitas do mês. A
 // sobra acompanha. O patrimônio não muda: é o dinheiro real.
 export function wealthByIncomeMode(series, mode) {
   if (mode !== 'avg') return series

@@ -243,10 +243,13 @@ pendente cancelada) continua no banco local.
   `summary.extraordinary` continua trazendo o saldo delas à parte.
 - **Patrimônio** (`reports.wealth`, `GET /api/wealth?month=AAAA-MM`): os 12 meses
   até o mês pedido (padrão: o atual). Por mês: `income` e `expenses` da visão mensal
-  (receitas do mês), `income_avg` (a média de 12 meses do painel, de `monthly_series`;
-  com o alternante "Média 12 meses", a tela troca `income` por ela e recalcula `result`
-  e `free` no gráfico e na tabela, em `frontend/src/incomeMode.js`, para cada mês ter o
-  resultado do painel; os cards do topo somam sempre a série com as receitas do mês, e
+  (receitas do mês), `income_avg` (`_flat_income_average`: o total das receitas do
+  período dividido pelos meses a partir do primeiro com dados, o mesmo valor em todos eles
+  e zero antes; os centavos do arredondamento ficam no último mês. Não é a média móvel
+  do painel: assim a soma das médias é o total das receitas. Com o alternante "Média 12
+  meses", a tela troca `income` por ela e recalcula `result` e `free` no gráfico e na
+  tabela, em `frontend/src/incomeMode.js`, e o economizado somado mês a mês é o mesmo
+  das receitas do mês; os cards do topo somam sempre a série com as receitas do mês, e
   batem com o Acumulado), `result` = receitas − despesas, `invested`
   (aplicado − resgatado), `extraordinary` (saídas − entradas) e `free` = result −
   invested − extraordinary, a sobra em conta, e `net_worth`, o patrimônio no fim do
