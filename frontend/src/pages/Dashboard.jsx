@@ -11,6 +11,7 @@ import { dateShort, money, monthShort, monthTitle, timeAgo, dateTime } from '../
 import { categoriesText, categoryExpenses } from '../categorySeries'
 import { EMPTY_FILTERS } from '../filters'
 import { useIncomeMode } from '../incomeMode'
+import { useMediaQuery } from '../media'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -322,9 +323,12 @@ function Delta({ now, before, month }) {
 
 // `categories`: as categorias filtradas na lista (rótulos); com alguma, o gráfico e a
 // tabela mostram só a evolução das despesas delas, sem receitas nem resultado
-const ChartCard = memo(function ChartCard({ series: raw, selected, onSelect, incomeMode, onIncomeModeChange,
+const ChartCard = memo(function ChartCard({ series: all, selected, onSelect, incomeMode, onIncomeModeChange,
   categories }) {
   const [table, setTable] = useState(false)
+  // A API manda 12 meses: todos nas telas largas, os 6 últimos no celular
+  const wide = useMediaQuery('(min-width: 768px)')
+  const raw = useMemo(() => (wide ? all : all.slice(-6)), [all, wide])
   const avg = incomeMode === 'avg'
   const series = useMemo(() => (avg ? raw.map((s) => ({ ...s, income: s.income_avg })) : raw), [raw, avg])
   const incomeLabel = avg ? 'Receitas (média 12 meses)' : 'Receitas'

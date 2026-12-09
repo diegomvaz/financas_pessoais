@@ -253,7 +253,8 @@ def dashboard():
         "accounts": reports.accounts(conn, pid),
         "balance": reports.bank_balance(conn, pid, month),  # saldo das contas no fim do mês
         "summary": reports.month_summary(conn, pid, month, with_extraordinary),
-        "series": reports.monthly_series(conn, pid, month, with_extraordinary=with_extraordinary),
+        # 12 meses: a tela mostra os 12 no computador e os 6 últimos no celular
+        "series": reports.monthly_series(conn, pid, month, 12, with_extraordinary=with_extraordinary),
         "with_extraordinary": with_extraordinary,
         "excludedCategories": list(reports.EXCLUDED_CATEGORIES),
         "syncedAt": conn.execute("SELECT MAX(synced_at) FROM items WHERE profile = ?", (pid,)).fetchone()[0],

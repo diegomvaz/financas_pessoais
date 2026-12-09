@@ -15,7 +15,7 @@ const baseConfig = {
 const resultColor = (v) => (v < 0 ? 'var(--negative)' : 'var(--positive)')
 const signed = (v) => `${v >= 0 ? '+' : '−'} ${money(Math.abs(v))}`
 
-// Rótulos nas duas colunas de cada mês (são só 6 meses), valor curto: o resultado com
+// Rótulos nas duas colunas de cada mês (12 meses no computador, 6 no celular), valor curto: o resultado com
 // sinal ("+3,2 mil"), acima da coluna e, num resultado negativo, logo acima do zero (de
 // onde a coluna desce), para não cair sobre os meses do eixo; as despesas acima da coluna,
 // em cinza. Contorno na cor do card para ficar legível sobre a grade.

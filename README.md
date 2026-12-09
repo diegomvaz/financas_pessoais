@@ -18,7 +18,7 @@ Tailscale ([deploy](docs/deploy.md#conta-pessoal-só-pela-rede-tailscale)).
 
 ## Funcionalidades
 
-- Mensal: saldo em contas, receitas e despesas do mês, evolução de 6 meses (receitas
+- Mensal: saldo em contas, receitas e despesas do mês, evolução de 12 meses, 6 no celular (receitas
   pela média de 12 meses ou as do mês),
   despesas por categoria (clique para filtrar a lista e ver a evolução da categoria no gráfico), contas e transações; tema claro e escuro; feito também para celular, onde pode ser instalado na tela inicial e abre como app, sem a barra do navegador
 - Acumulado: receitas, despesas, resultado e despesas por categoria somados num período
