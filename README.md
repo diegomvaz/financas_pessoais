@@ -27,7 +27,7 @@ Tailscale ([deploy](docs/deploy.md#conta-pessoal-só-pela-rede-tailscale)).
 - Totais sem dupla contagem: pagamento de fatura, transferências entre suas contas
   e investimentos ficam fora de receitas e despesas
 - Patrimônio: o patrimônio de hoje (investimentos + contas) com a composição por
-  aplicação e, nos últimos 12 meses, o economizado, o extraordinário e o resultado
+  aplicação e, no ano escolhido, o economizado, o extraordinário e o resultado
   (investido + extraordinário); valores grandes e pontuais (carro, imóvel, empréstimo)
   são marcados como extraordinários, mantêm a categoria e saem da visão mensal
 - Lista de transações com busca, ordenação por várias colunas (Ctrl+clique; no celular, por um menu),

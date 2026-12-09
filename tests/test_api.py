@@ -411,6 +411,21 @@ def test_wealth_checks_profile(client):
     assert w["extraordinary"] == [] and w["series"][-1]["free"] == 5000.0 - 480.0 - 1500.0
 
 
+def test_wealth_by_year(client):
+    from datetime import date
+    current = date.today().strftime("%Y-%m")
+    year = current[:4]
+    w = get(client, f"/api/wealth?year={year}", "demo").json
+    # ano atual: de janeiro até o mês atual
+    assert w["year"] == year and w["month"] == current
+    assert [s["month"] for s in w["series"]] == [f"{year}-{m:02d}" for m in range(1, int(current[5:]) + 1)]
+    past = str(int(year) - 1)
+    w = get(client, f"/api/wealth?year={past}", "demo").json
+    assert [s["month"] for s in w["series"]] == [f"{past}-{m:02d}" for m in range(1, 13)]
+    assert get(client, f"/api/wealth?year={int(year) + 1}", "demo").status_code == 400
+    assert get(client, "/api/wealth?year=26", "demo").status_code == 400
+
+
 def test_period_accumulates_months(client):
     p = get(client, "/api/period?from=2026-01&to=2026-11", "demo").json
     nov = get(client, "/api/dashboard?month=2026-11", "demo").json["summary"]

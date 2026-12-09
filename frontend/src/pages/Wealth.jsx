@@ -7,12 +7,13 @@ import InvestmentMovements from '../components/InvestmentMovements'
 import Stat from '../components/Stat'
 import TransactionList from '../components/TransactionList'
 import WealthChart from '../components/WealthChart'
-import { EMPTY_FILTERS } from '../filters'
+import { CLEAR, EMPTY_FILTERS } from '../filters'
 import { useIncomeMode, wealthByIncomeMode } from '../incomeMode'
 import { investmentSubtype, money, monthShort, monthTitle } from '../format'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -22,7 +23,7 @@ const sum = (series, key) => series.reduce((s, m) => s + m[key], 0)
 const signed = (v) => `${v >= 0 ? '+' : '−'} ${money(Math.abs(v))}`
 
 /**
- * Visão de patrimônio: para onde foi o dinheiro nos últimos 12 meses. O resultado de
+ * Visão de patrimônio: para onde foi o dinheiro no ano escolhido. O resultado de
  * cada mês (receitas − despesas da visão mensal) foi economizado, investido, gasto em
  * algo extraordinário (carro, imóvel, empréstimo) ou ficou em conta (a sobra).
  */
@@ -56,8 +57,21 @@ export default function Wealth({ profile }) {
     showTable('investments')
   }
 
+  // Ano (AAAA), de janeiro a dezembro; no ano atual, o padrão, até o mês atual
+  const [year, setYear] = useState(thisYear)
+  const chooseYear = (value) => {
+    setYear(value)
+    setFilters((f) => ({ ...f, ...CLEAR.date }))  // o filtro de data (meses) era do período anterior
+    setInvestment(null)
+  }
+
   useEffect(() => {
-    api.get('/api/wealth').then(setData).catch((e) => setError(e.message))
+    let live = true
+    api.get(`/api/wealth?year=${year}`)
+      .then((d) => live && setData(d)).catch((e) => live && setError(e.message))
+    return () => { live = false }
+  }, [reload, year])
+  useEffect(() => {
     api.get('/api/categories').then(setCategories).catch(() => {})
   }, [reload])
 
@@ -94,25 +108,32 @@ export default function Wealth({ profile }) {
   )
   const first = series[0].month
   // Cards do topo pelas receitas reais (data.series), qualquer que seja o alternante do
-  // gráfico: o economizado bate com o resultado do Acumulado nos mesmos 12 meses (sem as
+  // gráfico: o economizado bate com o resultado do Acumulado no mesmo ano (sem as
   // extraordinárias) e o resultado do ano, com elas
   const saved = sum(data.series, 'result')
   const extra = sum(data.series, 'extraordinary')
   const net = data.netWorth
+  // Ano pedido ainda carregando: o resto esmaece
+  const loading = data.year !== year
+  const periodText = first === data.month ? monthTitle(first) : `${monthShort(first)} a ${monthShort(data.month)}`
 
   return (
     <>
-      <div>
-        <p className="text-sm text-muted-foreground">Patrimônio</p>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {monthShort(first)} a {monthShort(data.month)}
-        </h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Para onde foi o resultado de cada mês: economizado, investido, gasto em algo
-          extraordinário (carro, imóvel, empréstimo) ou o que ficou em conta.
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm text-muted-foreground">Patrimônio</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{periodText}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Para onde foi o resultado de cada mês: economizado, investido, gasto em algo
+            extraordinário (carro, imóvel, empréstimo) ou o que ficou em conta.
+          </p>
+        </div>
+        {/* o seletor mostra na hora o período pedido, antes de os dados chegarem */}
+        <YearPicker months={data.months} value={year} onChange={chooseYear} />
       </div>
 
+      <div aria-busy={loading || undefined}
+        className={cn('space-y-6 transition-opacity duration-200', loading && 'pointer-events-none opacity-50')}>
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat icon={Landmark} label="Patrimônio hoje" value={money(net.total)}
           valueClass={net.total < 0 ? 'text-negative' : undefined}
@@ -158,7 +179,7 @@ export default function Wealth({ profile }) {
       <Card>
         <CardHeader>
           <CardTitle>Para onde foi o dinheiro</CardTitle>
-          <CardDescription>Por mês, nos últimos 12 meses · economizado e extraordinário à esquerda, patrimônio no eixo da direita</CardDescription>
+          <CardDescription>Por mês, em {data.year} · economizado e extraordinário à esquerda, patrimônio no eixo da direita</CardDescription>
           <CardAction>
             <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
           </CardAction>
@@ -190,7 +211,7 @@ export default function Wealth({ profile }) {
         <CardContent>
           <div className="mb-3 sm:hidden">{tabs}</div>
           {tab === 'investments' ? (
-            <InvestmentMovements movements={movements} selected={investment} onClear={() => setInvestment(null)} />
+            <InvestmentMovements key={data.year} movements={movements} selected={investment} onClear={() => setInvestment(null)} />
           ) : extraordinary.length ? (
             <TransactionList transactions={extraordinary} categories={categories} editable={!profile.readOnly}
               onChanged={refresh} filters={filters} onFiltersChange={setFilters} outsideToggle={false} withYear />
@@ -201,7 +222,29 @@ export default function Wealth({ profile }) {
           )}
         </CardContent>
       </Card>
+      </div>
     </>
+  )
+}
+
+const thisYear = () => String(new Date().getFullYear())
+
+// Ano: os anos com dados até o atual, do mais novo ao mais antigo
+function YearPicker({ months, value, onChange }) {
+  const now = thisYear()
+  // months: os meses com dados, do API; anos depois do atual só teriam parcelas futuras
+  const years = [...new Set([now, ...months.map((m) => m.slice(0, 4))])]
+    .filter((y) => y <= now).sort().reverse()
+  return (
+    <label className="grid gap-1 text-xs text-muted-foreground">
+      Ano
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger size="sm" className="w-full sm:w-28"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {years.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </label>
   )
 }
 

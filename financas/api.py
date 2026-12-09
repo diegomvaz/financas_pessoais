@@ -282,15 +282,25 @@ def period():
 @app.get("/api/wealth")
 @with_profile
 def wealth():
-    """Visão de patrimônio: os 12 meses até o mês pedido (padrão: o atual)."""
+    """Visão de patrimônio: os 12 meses até o mês pedido (padrão: o atual), ou um ano
+    (`year=AAAA`): de janeiro a dezembro, e no ano atual só até o mês atual."""
     conn, pid = get_db(), g.profile.id
-    month = month_param(conn, pid)
+    year = request.args.get("year")
+    if year:
+        current = date.today().strftime("%Y-%m")
+        if not re.fullmatch(r"\d{4}", year) or year > current[:4]:
+            raise ApiError("Ano inválido (use AAAA, até o ano atual)")
+        month = current if year == current[:4] else f"{year}-12"
+        months = int(month[5:])
+    else:
+        month, months = month_param(conn, pid), 12
     net = reports.net_worth(conn, pid)
     return {
         "month": month,
+        "year": year,
         "months": reports.available_months(conn, pid),
         "netWorth": net,
-        **reports.wealth(conn, pid, month, net_worth_now=net["total"]),
+        **reports.wealth(conn, pid, month, months, net_worth_now=net["total"]),
     }
 
 

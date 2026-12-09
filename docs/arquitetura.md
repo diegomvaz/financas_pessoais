@@ -241,8 +241,10 @@ pendente cancelada) continua no banco local.
   `average_months`). Com `extraordinary=1`, as extraordinárias contam nos totais, nas
   categorias e na série (`with_extraordinary` em `period_summary` e `monthly_series`);
   `summary.extraordinary` continua trazendo o saldo delas à parte.
-- **Patrimônio** (`reports.wealth`, `GET /api/wealth?month=AAAA-MM`): os 12 meses
-  até o mês pedido (padrão: o atual). Por mês: `income` e `expenses` da visão mensal
+- **Patrimônio** (`reports.wealth`, `GET /api/wealth?month=AAAA-MM` ou `?year=AAAA`): os 12 meses
+  até o mês pedido (padrão: o atual), ou um ano, de janeiro a dezembro (no ano atual, até o
+  mês atual; ano depois do atual responde 400). A resposta traz `year` (null nos 12 meses).
+  A tela (`Wealth.jsx`) pede sempre um ano, o atual por padrão, escolhido no seletor Ano. Por mês: `income` e `expenses` da visão mensal
   (receitas do mês), `income_avg` (`_flat_income_average`: o total das receitas do
   período dividido pelos meses a partir do primeiro com dados, o mesmo valor em todos eles
   e zero antes; os centavos do arredondamento ficam no último mês. Não é a média móvel
