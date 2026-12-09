@@ -250,6 +250,7 @@ def dashboard():
         "month": month,
         "months": reports.available_months(conn, pid),
         "accounts": reports.accounts(conn, pid),
+        "balance": reports.bank_balance(conn, pid, month),  # saldo das contas no fim do mês
         "summary": reports.month_summary(conn, pid, month),
         "series": reports.monthly_series(conn, pid, month),
         "excludedCategories": list(reports.EXCLUDED_CATEGORIES),

@@ -7,7 +7,7 @@ import MonthlyChart from '../components/MonthlyChart'
 import RefreshButton from '../components/RefreshButton'
 import Stat from '../components/Stat'
 import TransactionList from '../components/TransactionList'
-import { money, monthShort, monthTitle, timeAgo, dateTime } from '../format'
+import { dateShort, money, monthShort, monthTitle, timeAgo, dateTime } from '../format'
 import { EMPTY_FILTERS } from '../filters'
 import { useIncomeMode } from '../incomeMode'
 import { Badge } from '@/components/ui/badge'
@@ -115,7 +115,9 @@ export default function Dashboard({ profile, goToSettings }) {
   }
 
   const { summary, series, accounts } = data
-  const bankBalance = accounts.filter((a) => a.type === 'BANK').reduce((s, a) => s + (a.balance ?? 0), 0)
+  // Saldo das contas no fim do mês escolhido (no mês atual, o de agora): a foto do último
+  // dia do mês ou, sem ela, estimado a partir de hoje (reports.bank_balance)
+  const { balance } = data
   const avgIncome = incomeMode === 'avg'
   const incomeOf = (s) => (avgIncome ? s.income_avg : s.income)
   const income = avgIncome ? series.at(-1).income_avg : summary.income  // series termina no mês escolhido
@@ -159,7 +161,12 @@ export default function Dashboard({ profile, goToSettings }) {
           valueClass={result >= 0 ? 'text-positive' : 'text-negative'}
           note={<>{avgIncome ? 'média de receitas − despesas' : 'receitas − despesas'}<InvestedNote value={summary.invested} />
             <ExtraordinaryNote value={summary.extraordinary} /></>} />
-        <Stat icon={Wallet} label="Saldo em contas" value={money(bankBalance)} note="contas bancárias, hoje" />
+        <Stat icon={Wallet} label="Saldo em contas" value={money(balance.value)}
+          valueClass={balance.value < 0 ? 'text-negative' : undefined}
+          note={!balance.date ? 'contas bancárias, hoje'
+            : <span title={balance.estimated ? 'Saldo de hoje menos o que entrou e saiu das contas depois desse dia' : undefined}>
+              em {dateShort(balance.date)}{balance.estimated && ', estimado'}
+            </span>} />
       </section>
 
       {/* Gráfico e categorias */}

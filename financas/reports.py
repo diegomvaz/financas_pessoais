@@ -1,7 +1,7 @@
 """Consultas do painel. TODAS filtram pelo perfil (via items.profile)."""
 import json
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 
 # Categorias que só movem dinheiro entre as próprias contas e não são receita nem
 # despesa. O pagamento da fatura sai da conta corrente e entra no cartão; os gastos
@@ -87,6 +87,40 @@ def accounts(conn: sqlite3.Connection, profile: str) -> list[dict]:
         (profile,),
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+def bank_balance(conn: sqlite3.Connection, profile: str, month: str, today: date | None = None) -> dict:
+    """Saldo das contas BANK no fim do mês: `{"value", "date", "estimated"}`.
+
+    No mês atual (ou depois), o saldo de agora (`date` = None). Num mês passado, a foto
+    do último dia do mês (tabela snapshots), quando há; senão, estimado a partir do saldo
+    de agora menos as movimentações das contas BANK depois do fim do mês. Na conta
+    corrente toda entrada e saída é uma transação, então a estimativa só erra com o que a
+    Pluggy não trouxe (ou trouxe a mais, como uma pendente que foi cancelada).
+    """
+    now = conn.execute(
+        """SELECT COALESCE(SUM(a.balance), 0) FROM accounts a JOIN items i ON i.id = a.item_id
+           WHERE i.profile = ? AND a.type = 'BANK'""",
+        (profile,),
+    ).fetchone()[0]
+    if month >= (today or date.today()).strftime("%Y-%m"):
+        return {"value": round(now, 2), "date": None, "estimated": False}
+    end = _month_end(month)
+    snap = conn.execute("SELECT accounts FROM snapshots WHERE profile = ? AND day = ?", (profile, end)).fetchone()
+    if snap:
+        return {"value": round(snap[0], 2), "date": end, "estimated": False}
+    after = conn.execute(
+        """SELECT COALESCE(SUM(t.amount), 0) FROM transactions t
+           JOIN accounts a ON a.id = t.account_id JOIN items i ON i.id = a.item_id
+           WHERE i.profile = ? AND a.type = 'BANK' AND substr(t.date, 1, 10) > ?""",
+        (profile, end),
+    ).fetchone()[0]
+    return {"value": round(now - after, 2), "date": end, "estimated": True}
+
+
+def _month_end(month: str) -> str:
+    """Último dia do mês (AAAA-MM-DD)."""
+    return (date.fromisoformat(f"{_add_months(month, 1)}-01") - timedelta(days=1)).isoformat()
 
 
 def available_months(conn: sqlite3.Connection, profile: str) -> list[str]:

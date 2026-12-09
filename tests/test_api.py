@@ -411,6 +411,31 @@ def test_wealth_checks_profile(client):
     assert w["extraordinary"] == [] and w["series"][-1]["free"] == 5000.0 - 480.0 - 1500.0
 
 
+def test_dashboard_balance_at_month_end(client):
+    from datetime import date
+    from financas import reports
+    current = date.today().strftime("%Y-%m")
+    # mês atual: o saldo de agora (conta corrente de 1000)
+    assert get(client, f"/api/dashboard?month={current}", "pessoal").json["balance"] == {
+        "value": 1000.0, "date": None, "estimated": False}
+    conn = db.connect()
+    try:
+        # outubro, sem foto: agora menos o que mexeu na conta depois (+2500 em novembro)
+        assert reports.bank_balance(conn, "pessoal", "2026-10", today=date(2026, 12, 8)) == {
+            "value": -1500.0, "date": "2026-10-31", "estimated": True}
+        # com a foto do último dia do mês, vale a foto
+        conn.execute("INSERT INTO snapshots VALUES ('pessoal', '2026-10-31', 0, 777, 777, '[]', 'x')")
+        try:
+            assert reports.bank_balance(conn, "pessoal", "2026-10", today=date(2026, 12, 8)) == {
+                "value": 777.0, "date": "2026-10-31", "estimated": False}
+        finally:
+            conn.execute("DELETE FROM snapshots WHERE day = '2026-10-31'")
+        # novembro (o mês das transações): nada depois dele
+        assert reports.bank_balance(conn, "pessoal", "2026-11", today=date(2026, 12, 8))["value"] == 1000.0
+    finally:
+        conn.close()
+
+
 def test_wealth_by_year(client):
     from datetime import date
     current = date.today().strftime("%Y-%m")

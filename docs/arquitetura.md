@@ -284,7 +284,11 @@ pendente cancelada) continua no banco local.
   do mês atual, então com menos de 12 meses de dados a média é sobre os que existem.
   O mês atual, ainda em andamento, entra na janela. O gráfico mostra essa média por
   padrão; "Do mês" mostra `income`.
-- **Saldo em contas**: soma só as contas `BANK`, sem o cartão.
+- **Saldo em contas** (`reports.bank_balance`, `balance` no `/api/dashboard`): soma só as
+  contas `BANK`, sem o cartão, no fim do mês escolhido. No mês atual, o saldo de agora
+  (`date` null); num mês passado, `snapshots.accounts` do último dia do mês, quando há a
+  foto, e senão o saldo de agora menos as transações das contas `BANK` depois desse dia
+  (`estimated: true`). A lista "Contas" continua com o saldo de agora de cada conta.
 - **Mês**: agrupado pela data em UTC. Uma transação perto da meia-noite do último
   dia do mês pode cair no mês seguinte.
 - As categorias chegam da Pluggy em inglês e são traduzidas no frontend
