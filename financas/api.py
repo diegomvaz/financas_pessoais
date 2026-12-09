@@ -18,18 +18,20 @@ import requests
 from dotenv import load_dotenv
 from flask import Flask, abort, g, jsonify, request
 
-from . import db, profiles, reports, rules, sync, transfers
+from . import db, profiles, reports, rules, statements, sync, transfers
 
 load_dotenv()
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # faturas em OFX (POST /api/statements)
 
 # Cria/migra o banco e registra as conexões do ambiente ao subir
 _conn = db.connect()
 db.migrate(_conn)
 sync.ensure_env_items(_conn)
 for _p in profiles.enabled_profiles():  # dados derivados (ex.: logo após migrar o banco)
+    with db.transaction(_conn, immediate=True):
+        statements.reconcile(_conn, _p.id)
     transfers.match_transfers(_conn, _p.id)
     rules.apply_rules(_conn, _p.id)
 _conn.close()
@@ -358,6 +360,63 @@ def set_transaction_extraordinary(tx_id):
         rules.set_extraordinary(get_db(), g.profile.id, tx_id, value)
     except LookupError as e:
         raise ApiError(str(e), 404) from e
+    return {"ok": True}
+
+
+
+# --- validação: faturas importadas de arquivo (statements.py) ----------------------
+
+@app.get("/api/statements")
+@with_profile
+def list_statements():
+    conn = get_db()
+    return {"cards": statements.credit_accounts(conn, g.profile.id),
+            "statements": statements.list_statements(conn, g.profile.id)}
+
+
+@app.post("/api/statements")
+@with_profile
+@writable
+def import_statement():
+    """Importa a fatura de um arquivo OFX. O navegador lê o arquivo e manda o texto em
+    JSON (`filename`, `content`, `accountId` opcional): as escritas só aceitam JSON."""
+    data = body()
+    content, filename = data.get("content"), data.get("filename")
+    account_id = data.get("accountId") or None
+    if not isinstance(content, str) or not content.strip():
+        raise ApiError("Envie o conteúdo do arquivo")
+    if account_id is not None and not isinstance(account_id, str):
+        raise ApiError("accountId inválido")
+    try:
+        result = statements.import_ofx(get_db(), g.profile.id, str(filename or "")[:200], content, account_id)
+    except LookupError as e:
+        raise ApiError(str(e), 404) from e
+    except ValueError as e:
+        raise ApiError(str(e)) from e
+    return result, 201
+
+
+def _bill_param(bill: str) -> str:
+    if not MONTH_RE.match(bill):
+        raise ApiError("Fatura inválida (use AAAA-MM)")
+    return bill
+
+
+@app.get("/api/statements/<account_id>/<bill>")
+@with_profile
+def statement_detail(account_id, bill):
+    found = statements.statement_detail(get_db(), g.profile.id, account_id, _bill_param(bill))
+    if found is None:
+        raise ApiError("fatura não encontrada", 404)
+    return found
+
+
+@app.delete("/api/statements/<account_id>/<bill>")
+@with_profile
+@writable
+def delete_statement(account_id, bill):
+    if not statements.delete_statement(get_db(), g.profile.id, account_id, _bill_param(bill)):
+        raise ApiError("fatura não encontrada", 404)
     return {"ok": True}
 
 

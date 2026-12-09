@@ -13,7 +13,7 @@ DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "financas.db
 def db_path() -> Path:
     return Path(os.getenv("DB_PATH") or DEFAULT_DB_PATH)
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS items (
@@ -42,7 +42,7 @@ SCHEMA = [
         account_id      TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
         date            TEXT NOT NULL,              -- ISO 8601 (UTC)
         description     TEXT,
-        amount          REAL NOT NULL,              -- positivo = entrada, negativo = saída
+        amount          REAL NOT NULL,              -- na moeda da conta; positivo = entrada, negativo = saída
         currency_code   TEXT,
         category        TEXT,                       -- categoria da Pluggy (em inglês)
         category_id     TEXT,
@@ -112,6 +112,32 @@ SCHEMA = [
         taken_at        TEXT NOT NULL,
         PRIMARY KEY (profile, day)
     )""",
+    # Faturas de cartão importadas de arquivo (OFX do Nubank), uma por cartão e mês de
+    # vencimento (statements.py). Servem para conferir com a Pluggy e, enquanto ela não
+    # traz um lançamento, para criá-lo como transação provisória.
+    """CREATE TABLE IF NOT EXISTS statements (
+        account_id      TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        bill            TEXT NOT NULL,              -- mês do vencimento (AAAA-MM), o billForecastDate da Pluggy
+        source          TEXT NOT NULL,              -- 'ofx'
+        filename        TEXT,
+        file_account    TEXT,                       -- conta no arquivo (ACCTID do OFX), para reconhecer o cartão
+        period_start    TEXT,                       -- AAAA-MM-DD
+        period_end      TEXT,
+        imported_at     TEXT NOT NULL,
+        PRIMARY KEY (account_id, bill)
+    )""",
+    """CREATE TABLE IF NOT EXISTS statement_lines (
+        account_id      TEXT NOT NULL,
+        bill            TEXT NOT NULL,
+        key             TEXT NOT NULL,              -- FITID + parcela/IOF (o FITID se repete entre eles)
+        date            TEXT NOT NULL,              -- AAAA-MM-DD (Brasília)
+        amount          REAL NOT NULL,              -- do ponto de vista do bolso: negativo = gasto
+        description     TEXT,
+        installment     TEXT,                       -- "3/4" nas parcelas
+        raw             TEXT NOT NULL,              -- campos do arquivo
+        PRIMARY KEY (account_id, bill, key),
+        FOREIGN KEY (account_id, bill) REFERENCES statements(account_id, bill) ON DELETE CASCADE
+    )""",
     "CREATE INDEX IF NOT EXISTS idx_items_profile ON items(profile)",
     "CREATE INDEX IF NOT EXISTS idx_accounts_item ON accounts(item_id)",
     "CREATE INDEX IF NOT EXISTS idx_tx_account_date ON transactions(account_id, date)",
@@ -168,6 +194,13 @@ def migrate(conn: sqlite3.Connection) -> None:
             _add_column(conn, "category_rules", "kind", "TEXT NOT NULL DEFAULT 'description'")  # 5
             if added_card:
                 conn.execute("UPDATE transactions SET card_number = json_extract(raw, '$.creditCardMetadata.cardNumber')")
+            if version < 11:
+                # 11: compras em moeda estrangeira gravadas em reais (amountInAccountCurrency)
+                conn.execute(
+                    """UPDATE transactions SET amount =
+                         CASE WHEN amount < 0 THEN -abs(json_extract(raw, '$.amountInAccountCurrency'))
+                              ELSE abs(json_extract(raw, '$.amountInAccountCurrency')) END
+                       WHERE json_extract(raw, '$.amountInAccountCurrency') IS NOT NULL""")
             if version < 9:
                 fix_installment_dates(conn)  # 9: parcelas do Itaú com a data da compra
             if version < 7:
@@ -278,6 +311,18 @@ def fix_installment_dates(conn: sqlite3.Connection) -> int:
     return len(changed)
 
 
+def transaction_amount(tx: dict) -> float:
+    """Valor na moeda da conta, com o sinal da Pluggy.
+
+    Numa compra em moeda estrangeira, `amount` vem na moeda da compra (ex.: US$ 5) e o
+    valor em reais, o que vai para a fatura, em `amountInAccountCurrency`. O `raw` guarda os dois.
+    """
+    amount, converted = tx["amount"], tx.get("amountInAccountCurrency")
+    if converted is None:
+        return amount
+    return -abs(converted) if amount < 0 else abs(converted)
+
+
 def upsert_transactions(conn: sqlite3.Connection, txs: list[dict]) -> int:
     ts = now()
     conn.executemany(
@@ -290,7 +335,7 @@ def upsert_transactions(conn: sqlite3.Connection, txs: list[dict]) -> int:
              category_id=excluded.category_id, type=excluded.type, status=excluded.status,
              raw=excluded.raw, synced_at=excluded.synced_at, card_number=excluded.card_number""",
         [
-            (t["id"], t["accountId"], transaction_date(t), t.get("description"), t["amount"],
+            (t["id"], t["accountId"], transaction_date(t), t.get("description"), transaction_amount(t),
              t.get("currencyCode"), t.get("category"), t.get("categoryId"), t.get("type"),
              t.get("status"), json.dumps(t, ensure_ascii=False), ts,
              (t.get("creditCardMetadata") or {}).get("cardNumber"))
@@ -338,6 +383,13 @@ def replace_investments(conn: sqlite3.Connection, item_id: str, investments: lis
 
 
 def last_transaction_date(conn: sqlite3.Connection, account_id: str) -> str | None:
+    """Data da última transação da Pluggy até agora, onde o próximo sync recomeça.
+
+    Parcelas futuras do cartão (datadas meses à frente) e as provisórias do arquivo
+    (statements.py) ficam de fora: com elas, o sync só pediria transações a partir do
+    futuro e nunca mais baixaria as compras novas.
+    """
     return conn.execute(
-        "SELECT MAX(date) FROM transactions WHERE account_id = ?", (account_id,)
+        "SELECT MAX(date) FROM transactions WHERE account_id = ? AND date <= ? AND id NOT LIKE 'ofx-%'",
+        (account_id, now()),
     ).fetchone()[0]

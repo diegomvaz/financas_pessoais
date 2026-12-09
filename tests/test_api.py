@@ -667,3 +667,51 @@ def test_backup(tmp_path):
         (folder / f"financas-{d}.db").write_bytes(b"")
     backup.backup_rotating(folder, keep=2)
     assert sorted(f.name for f in folder.iterdir()) == ["financas-2026-01-03.db", f"financas-{date.today()}.db"]
+
+
+# --- validação: faturas em OFX -----------------------------------------------------
+
+def _ofx(*lines):
+    body = "".join(f"<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>{d}000000[-3:BRT]<TRNAMT>{a:.2f}<FITID>{f}<MEMO>{m}</STMTTRN>"
+                   for f, d, a, m in lines)  # SGML sem as tags de fechamento
+    return ("OFXHEADER:100\n<OFX><CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS><BANKTRANLIST>"
+            f"<DTSTART>20261101<DTEND>20261201{body}</BANKTRANLIST></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>")
+
+
+def test_statement_upload_compare_and_delete(client):
+    content = _ofx(("a", "20261110", -120.0, "tx 5"),          # já veio pela Pluggy
+                   ("b", "20261125", -42.0, "Compra nova"))    # ainda não: provisória
+    r = post(client, "/api/statements", "pessoal", {"filename": "fatura.ofx", "content": content})
+    assert r.status_code == 201, r.json
+    s = r.json
+    assert s["account_id"] == f"card-{PERSONAL_ITEM}" and s["bill"] == "2026-12"
+    assert s["counts"]["ok"] == 1 and s["counts"]["provisional"] == 1
+
+    listed = get(client, "/api/statements", "pessoal").json
+    assert [c["id"] for c in listed["cards"]] == [f"card-{PERSONAL_ITEM}"]
+    assert [x["bill"] for x in listed["statements"]] == ["2026-12"]
+    detail = get(client, f"/api/statements/card-{PERSONAL_ITEM}/2026-12", "pessoal").json
+    assert {r["status"] for r in detail["rows"]} == {"ok", "provisional"}  # sem billForecastDate: fatura de nov
+
+    txs = get(client, "/api/transactions?month=2026-11", "pessoal").json["transactions"]
+    prov = [t for t in txs if t["provisional"]]
+    assert [(t["description"], t["flow"], t["status"]) for t in prov] == [("Compra nova", -42.0, "PROVISIONAL")]
+    summary = get(client, "/api/dashboard?month=2026-11", "pessoal").json["summary"]
+    assert summary["expenses"] == 480.0 + 42.0  # a provisória conta
+
+    assert delete(client, f"/api/statements/card-{PERSONAL_ITEM}/2026-12", "pessoal").status_code == 200
+    assert get(client, "/api/dashboard?month=2026-11", "pessoal").json["summary"]["expenses"] == 480.0
+    assert get(client, f"/api/statements/card-{PERSONAL_ITEM}/2026-12", "pessoal").status_code == 404
+
+
+def test_statement_validation(client):
+    ok = {"filename": "f.ofx", "content": _ofx(("a", "20261110", -1.0, "x"))}
+    assert post(client, "/api/statements", "demo", ok).status_code == 403
+    assert post(client, "/api/statements", "pessoal", {"content": "não é ofx"}).status_code == 400
+    assert post(client, "/api/statements", "pessoal", {}).status_code == 400
+    assert post(client, "/api/statements", "pessoal", {**ok, "accountId": f"card-{DEMO_ITEM}"}).status_code == 404
+    assert get(client, f"/api/statements/card-{DEMO_ITEM}/2026-12", "pessoal").status_code == 404
+    assert get(client, "/api/statements/x/2026-13", "pessoal").status_code == 400
+    assert delete(client, f"/api/statements/card-{DEMO_ITEM}/2026-12", "demo").status_code == 403
+    assert get(client, "/api/statements", "demo").json == {
+        "cards": [{"id": f"card-{DEMO_ITEM}", "name": "Cartão", "connector_name": "Pluggy Bank"}], "statements": []}

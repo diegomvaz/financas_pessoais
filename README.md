@@ -38,6 +38,9 @@ Tailscale ([deploy](docs/deploy.md#conta-pessoal-só-pela-rede-tailscale)).
   (cartões virtuais por tipo de gasto)
 - Conexões bancárias pelo Item ID, pelo widget Pluggy Connect ou pela lista em `PLUGGY_ITEM_IDS`
 - Sincronização automática (padrão: a cada 6h) e sob demanda, com o botão "Atualizar dados"
+- Validação: importa a fatura do cartão em OFX (Nubank), confere lançamento a lançamento
+  com o que veio pela Pluggy e cria transações provisórias com o que ela ainda não trouxe,
+  trocadas pelas de verdade quando chegam
 - Seletor de perfil quando os dois estão configurados
 
 ## Stack
@@ -90,16 +93,17 @@ financas/            backend (pacote Python)
   sync.py            sincronização com a Pluggy (CLI e funções usadas pela API)
   reports.py         consultas do painel (sempre filtradas por perfil)
   transfers.py       pares de transferências entre suas contas e de pagamentos de fatura
+  statements.py      faturas importadas em OFX: leitura, conferência e transações provisórias
   rules.py           regras de categoria suas (transação, descrição, cartão) e CLI
   db.py              schema SQLite, migração e gravação
   backup.py          cópia consistente do banco (CLI)
   pluggy.py          cliente da API da Pluggy
 frontend/            React (Vite) + nginx
-  src/pages/         Mensal (Dashboard.jsx), Acumulado, Patrimônio e Conexões
+  src/pages/         Mensal (Dashboard.jsx), Acumulado, Patrimônio, Validação e Conexões
   src/components/    gráficos, lista de transações etc.; ui/ = componentes do shadcn (gerados)
   src/*.js           funções puras (formatação, ordenação, filtros) e hooks (media query)
   nginx/             configuração do nginx (proxy /api)
-tests/               testes da API, das regras e dos pares de transferência (pytest)
+tests/               testes da API, das regras, dos pares de transferência e das faturas (pytest)
 docs/                documentação
 Dockerfile           imagem dos serviços api e sync
 docker-compose.yml   stack público (Coolify), só com a demonstração

@@ -499,6 +499,7 @@ def _transaction_rows(conn: sqlite3.Connection, profile: str, where: str, params
                                      AND r.match = t.id AND r.profile = i.profile) THEN 'manual'
                         WHEN t.user_category IS NOT NULL THEN 'rule' ELSE 'pluggy' END AS category_source,
                    {_IS_EXTRAORDINARY} AS extraordinary,
+                   t.id LIKE 'ofx-%' AS provisional,
                    CASE WHEN {_IS_EXTRAORDINARY} THEN 'extraordinary'
                         WHEN {_IS_INTERNAL} THEN 'internal'
                         WHEN {_IS_OWN_TRANSFER} THEN 'transfer'
@@ -509,7 +510,8 @@ def _transaction_rows(conn: sqlite3.Connection, profile: str, where: str, params
     ).fetchall()
     # kind: 'extraordinary', 'transfer' (entre suas contas), 'internal' (pagamento de
     # fatura) e 'investment' ficam fora dos totais da visão mensal
-    return [{**dict(r), "extraordinary": bool(r["extraordinary"])} for r in rows]
+    # provisional: lançamento da fatura importada em arquivo que a Pluggy ainda não trouxe (statements.py)
+    return [{**dict(r), "extraordinary": bool(r["extraordinary"]), "provisional": bool(r["provisional"])} for r in rows]
 
 
 def transaction_detail(conn: sqlite3.Connection, profile: str, tx_id: str) -> dict | None:

@@ -4,6 +4,7 @@ import { api, setProfile } from './api'
 import Dashboard from './pages/Dashboard'
 import Period from './pages/Period'
 import Settings from './pages/Settings'
+import Validation from './pages/Validation'
 import Wealth from './pages/Wealth'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,6 +18,7 @@ const PAGES = [
   { id: 'dashboard', label: 'Mensal' },
   { id: 'period', label: 'Acumulado' },
   { id: 'wealth', label: 'Patrimônio' },
+  { id: 'validation', label: 'Validação' },
   { id: 'settings', label: 'Conexões' },
 ]
 
@@ -136,6 +138,7 @@ export default function App() {
         {page === 'dashboard' && <Dashboard profile={profile} goToSettings={() => setPage('settings')} />}
         {page === 'period' && <Period profile={profile} />}
         {page === 'wealth' && <Wealth profile={profile} />}
+        {page === 'validation' && <Validation profile={profile} />}
         {page === 'settings' && <Settings profile={profile} />}
       </main>
     </div>

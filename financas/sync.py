@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 import requests
 from dotenv import load_dotenv
 
-from . import db, reports, rules, transfers
+from . import db, reports, rules, statements, transfers
 from .pluggy import PluggyClient
 from .profiles import Profile, enabled_profiles
 
@@ -87,6 +87,8 @@ def sync_item(conn: sqlite3.Connection, pluggy: PluggyClient, profile: Profile, 
         for investment_id, txs in movements.items():
             db.replace_investment_transactions(conn, item_id, investment_id, txs)
         db.fix_installment_dates(conn)  # parcelas no mês delas (ver db.transaction_date)
+        # Provisórias das faturas importadas: as que a Pluggy trouxe agora saem
+        statements.reconcile(conn, profile.id)
         summary["new"] = conn.execute(count_sql, (item_id,)).fetchone()[0] - before
     # Contas novas podem completar pares de transferência com as já existentes
     transfers.match_transfers(conn, profile.id)

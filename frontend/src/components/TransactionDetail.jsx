@@ -12,7 +12,7 @@ import {
   bankLabel, billMonth, cardPaymentTypeLabel, dateWithTime, feeLabel, formatCnpj, mccLabel, operationLabel,
   paymentMethodLabel, statusLabel, transactionMoment,
 } from '../details'
-import { OUTSIDE, accountText } from '../transactions'
+import { OUTSIDE, PROVISIONAL_HINT, accountText } from '../transactions'
 import CategoryPicker from './CategoryPicker'
 
 /**
@@ -50,6 +50,7 @@ export default function TransactionDetail({ t, onClose, categories, onChanged, e
             {d.flow > 0 ? '+' : '−'} {money(Math.abs(d.flow))}
           </span>
           {d.status === 'PENDING' && <Badge variant="outline" className="font-normal">pendente</Badge>}
+          {d.provisional && <Badge variant="outline" className="border-dashed font-normal">provisória</Badge>}
           {OUTSIDE[d.kind] && <Badge variant="secondary" className="font-normal">{OUTSIDE[d.kind].label}</Badge>}
         </div>
 
@@ -69,6 +70,15 @@ export default function TransactionDetail({ t, onClose, categories, onChanged, e
       </DialogContent>
     </Dialog>
   )
+}
+
+// Compra em moeda estrangeira: o valor da lista é o em reais; este, o da compra
+const foreignMoney = (v, currency) => {
+  try {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(Math.abs(v))
+  } catch {
+    return `${currency} ${Math.abs(v)}`
+  }
 }
 
 // --- seções -----------------------------------------------------------------------
@@ -117,7 +127,8 @@ function Summary({ d, raw, moment, categories, editable, onChanged }) {
       )],
       ['Nos totais', OUTSIDE[d.kind]?.hint ?? (d.flow < 0 ? 'conta como despesa'
         : d.account_type === 'CREDIT' ? 'estorno ou crédito no cartão: abate as despesas' : 'conta como receita')],
-      ['Situação', statusLabel(d.status)],
+      ['Situação', d.provisional ? `Provisória. ${PROVISIONAL_HINT}` : statusLabel(d.status)],
+      ['Arquivo da fatura', raw.statement?.file],
       ['Tipo de operação', op && (opInfo && !sameInfo ? `${op} · ${opInfo}` : op)],
       ['Descrição no banco', raw.descriptionRaw && raw.descriptionRaw !== d.description && raw.descriptionRaw],
       ['Saldo após', raw.balance != null && money(raw.balance)],
@@ -209,8 +220,8 @@ function CardSection({ raw, installments: inst }) {
       ['Fatura', billMonth(c.billForecastDate)],
       ['Tipo de estabelecimento', mccLabel(c.payeeMCC)],
       ['Tarifa', feeLabel(c.feeTypeAdditionalInfo) ?? (c.feeType && c.feeType !== 'OTHER' ? feeLabel(c.feeType) : null)],
-      ['Valor na moeda da conta', raw.amountInAccountCurrency != null && raw.amountInAccountCurrency !== raw.amount
-        && money(Math.abs(raw.amountInAccountCurrency))],
+      ['Valor na moeda da compra', raw.amountInAccountCurrency != null && raw.currencyCode && raw.currencyCode !== 'BRL'
+        && foreignMoney(raw.amount, raw.currencyCode)],
       ['Outros', c.otherCreditsAdditionalInfo && c.otherCreditsAdditionalInfo !== 'NA' && c.otherCreditsAdditionalInfo],
     ]} />
   )

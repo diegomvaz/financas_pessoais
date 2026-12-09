@@ -190,6 +190,35 @@ ponto ao lado do nome. Os totais mudam junto: escolher "Investimentos", por exem
 tira a transação das despesas. Para desfazer, clique de novo e escolha **Voltar à
 automática**. Na demonstração, a categoria não pode ser trocada.
 
+## Validação (faturas em OFX)
+
+A Pluggy demora a trazer os lançamentos do cartão do Nubank, às vezes só quando a
+fatura fecha. Para acompanhar os gastos no dia a dia, importe a fatura em arquivo:
+
+1. No app do Nubank, abra a fatura do cartão (a aberta ou uma fechada) e exporte em
+   **OFX**. O nome do arquivo é a data do vencimento (ex.: `Nubank_2027-01-08.ofx`).
+2. Na tela **Validação**, clique em **Escolher arquivos OFX** (dá para mandar vários de
+   uma vez). O cartão é reconhecido pelo arquivo; se não for, escolha-o na lista ao lado.
+3. Enviar de novo a mesma fatura troca a anterior: a fatura aberta pode ser enviada
+   todo dia.
+
+O que acontece com cada lançamento do arquivo:
+
+- **Conferida**: a Pluggy já trouxe, com o mesmo valor ou até 2 centavos de diferença
+  (o IOF de compra internacional às vezes difere em 1 centavo).
+- **Valor diferente**: a Pluggy trouxe com mais de 2 centavos de diferença.
+- **Provisória**: a Pluggy ainda não trouxe. Vira uma transação que conta nos totais e
+  aparece nas listas com o selo "provisória". Quando a Pluggy traz a de verdade, a
+  provisória sai sozinha, e a categoria que você escolheu e a marcação de extraordinário
+  passam para a transação da Pluggy.
+- **Só no arquivo**: a Pluggy não trouxe, mas já trouxe compras de depois dessa data.
+  Fica só como divergência, fora dos totais.
+- **Só na Pluggy**: veio pela Pluggy nessa fatura, mas não está no arquivo.
+
+Os totais da conferência somam os gastos da fatura menos os estornos e créditos, sem o
+pagamento da fatura anterior. Remover uma fatura importada (lixeira) tira também as
+provisórias dela. Os arquivos ficam só no banco local; a pasta do projeto ignora `*.ofx`.
+
 ## Demonstração
 
 O perfil **Demonstração** mostra dados fictícios do banco de testes da Pluggy. É o

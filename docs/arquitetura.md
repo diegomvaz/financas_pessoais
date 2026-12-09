@@ -84,16 +84,19 @@ items 1───n accounts 1───n transactions
 | `transactions` | data, descrição, valor, categoria, status e o JSON completo da Pluggy (`raw`) |
 | `investments` | investimentos do item (`GET /investments`): tipo, nome, saldo, status e o `raw`; trocados por inteiro a cada sync |
 | `investment_transactions` | movimentações de cada investimento (`GET /investments/{id}/transactions`): tipo (`BUY`, `SELL`, `INTEREST`...), data, quantidade, preço, valor bruto e líquido e o `raw`. Trocadas por investimento a cada sync; as de investimentos já resgatados (`TOTAL_WITHDRAWAL`) que já estão gravadas não são consultadas de novo |
+| `statements` | faturas de cartão importadas de arquivo (OFX), uma por cartão e mês de vencimento (`bill`, o `billForecastDate` da Pluggy): nome do arquivo, conta do arquivo e período |
+| `statement_lines` | os lançamentos de cada fatura importada: data, valor (negativo = gasto), descrição, parcela e os campos do arquivo. Ver [Validação](#validação-faturas-em-ofx) |
 | `snapshots` | foto do patrimônio de cada perfil por dia (data de Brasília): investimentos, contas, total e a composição em JSON. Gravada ao fim de cada sync de item (a última do dia vale). A Pluggy só dá o saldo de agora, então este é o único histórico: **não volta** se o banco for apagado |
 
 - Cada item pertence a um só perfil. Um Item ID que já está em outro perfil é recusado (409).
 - As exclusões são em cascata: remover um item apaga suas contas e transações.
-- A versão do schema fica em `PRAGMA user_version` (atual: 10). As migrações
-  2 → 3 → … → 10 só adicionam o que falta: as colunas `transfer_pair`, `user_category`
+- A versão do schema fica em `PRAGMA user_version` (atual: 11). As migrações
+  2 → 3 → … → 11 só adicionam o que falta: as colunas `transfer_pair`, `user_category`
   e `card_number` (final do cartão, preenchido a partir do `raw` na migração), a
   tabela `category_rules`, a coluna `category_rules.kind` e as tabelas `investments`, `extraordinary`, `snapshots` e `investment_transactions` (a 7 também
   converte a antiga categoria Extraordinário em marcação; a 9 recalcula a data das
-  parcelas, ver Sincronização). Bancos mais antigos são recriados, porque
+  parcelas, ver Sincronização; a 11 cria `statements` e `statement_lines` e grava em reais
+  as compras em moeda estrangeira). Bancos mais antigos são recriados, porque
   os dados são só um cache da Pluggy e voltam no próximo sync.
 
 ## Sincronização
@@ -103,7 +106,13 @@ antigo responde 410 para aplicações criadas a partir de junho de 2026.
 
 - **Primeira vez de cada conta**: baixa o histórico completo.
 - **Depois**: baixa de novo a partir da última transação salva menos 30 dias.
-  Isso pega transações novas e as pendentes que mudaram.
+  Isso pega transações novas e as pendentes que mudaram. A "última" é a mais recente
+  até agora (`db.last_transaction_date`): as parcelas futuras do cartão, datadas meses à
+  frente, e as provisórias ficam de fora, senão o sync pediria só transações do futuro e
+  nunca mais baixaria as compras novas do cartão.
+- **Compras em moeda estrangeira**: a Pluggy manda `amount` na moeda da compra (US$ 5) e
+  o valor em reais, o que vai para a fatura, em `amountInAccountCurrency`. A coluna
+  `amount` guarda o valor em reais (`db.transaction_amount`); o `raw`, os dois.
 - As gravações usam upsert pelo `id` da Pluggy, então rodar várias vezes não duplica nada.
 - **Parcelas do cartão** (`db.transaction_date`, `db.fix_installment_dates`): o Itaú
   manda as parcelas já lançadas (2ª em diante) com a **data da compra**, e as futuras
@@ -298,6 +307,43 @@ pendente cancelada) continua no banco local.
   `Houseware`, `Bicycle` e `Shopping` são "Compras"): na tela elas são uma só, e o
   card de despesas por categoria soma os valores pelo nome. O banco continua
   guardando a categoria original.
+
+## Validação (faturas em OFX)
+
+A Pluggy demora a trazer os lançamentos do cartão do Nubank (às vezes só no fechamento
+da fatura), mas o app do Nubank exporta a fatura, aberta ou fechada, em OFX. A tela
+Validação (`Validation.jsx`) importa esses arquivos (`financas/statements.py`):
+
+- **Leitura** (`parse_ofx`): OFX 1.x (SGML), fatura de cartão (`CCSTMTRS`). A fatura é
+  o mês do `DTEND`, que é o do vencimento, o mesmo do `billForecastDate` da Pluggy. A
+  chave de cada linha é o FITID mais a parcela ("3/4") ou ":iof": no Nubank o FITID se
+  repete entre as parcelas da mesma compra e entre a compra internacional e o IOF dela.
+- **Importação** (`POST /api/statements`, `{"filename", "content", "accountId"}`): o
+  navegador lê o arquivo (UTF-8 ou Windows-1252) e manda o texto em JSON, como as outras
+  escritas. Importar a mesma fatura de novo troca as linhas dela. Sem `accountId`, o
+  cartão é o que já recebeu arquivos da mesma conta do OFX (`ACCTID`), o único cartão do
+  perfil ou o que tem mais lançamentos de mesmo valor perto da fatura. Na demo, 403.
+- **Conferência** (`compare`): cada linha do arquivo é casada com uma transação da
+  Pluggy do mesmo cartão, de fatura igual ou vizinha e no mesmo sentido. Parcelas: o
+  mesmo "n/total", em qualquer data (o arquivo põe a parcela no 1º dia da fatura; a
+  Pluggy, no dia da compra de cada mês). Demais: até 7 dias de diferença. Valor igual,
+  ou até 5 centavos de diferença, ou qualquer valor com a mesma descrição e até 3 dias.
+  Os pares são escolhidos do melhor para o pior. Situações: `ok` (até 2 centavos de
+  diferença, arredondamento), `diff` (valor diferente, acima disso), `provisional`,
+  `only_file` e `only_api`.
+- **Provisórias** (`reconcile`): uma linha sem par e com data depois da última compra que
+  a Pluggy trouxe desse cartão (`cutoff`, sem as parcelas) vira uma transação no cartão,
+  com id `ofx-…`, status `PROVISIONAL` e o `raw` com `source: "ofx"` e a linha do arquivo.
+  Ela conta nos totais como as outras, com a categoria da compra mais recente da Pluggy
+  de mesma descrição (pagamento: `Credit card payment`). A lista traz `provisional: true`.
+  Sem par e com data até o `cutoff`, a linha é divergência (`only_file`) e não vira
+  transação, para nada contar duas vezes. O reconcile roda a cada sync (antes dos pares e
+  das regras), a cada importação e ao subir a api. Quando a Pluggy traz a transação, a
+  provisória sai, e a categoria escolhida e a marcação de extraordinário passam para ela.
+- **Consulta**: `GET /api/statements` (os cartões do perfil e as faturas com as contagens
+  e os totais), `GET /api/statements/<conta>/<AAAA-MM>` (as linhas da conferência) e
+  `DELETE` na mesma rota, que tira a fatura e as provisórias dela. Os totais somam os
+  gastos menos estornos e créditos, sem o pagamento da fatura anterior.
 
 ## Frontend
 

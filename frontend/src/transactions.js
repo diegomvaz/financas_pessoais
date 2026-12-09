@@ -8,5 +8,8 @@ export const OUTSIDE = {
   extraordinary: { label: 'extraordinário', hint: 'Marcada como extraordinária (valor grande e pontual: carro, imóvel, empréstimo): fica fora da visão mensal e aparece em Patrimônio' },
 }
 
+// Lançamento da fatura importada em arquivo que a Pluggy ainda não trouxe (aba Validação)
+export const PROVISIONAL_HINT = 'Veio do arquivo da fatura (aba Validação) e conta nos totais até a Pluggy trazer a transação, que entra no lugar dela'
+
 // Conta com o final do cartão (cartões virtuais aparecem separados)
 export const accountText = (t) => (t.card_number ? `${t.account_name ?? '—'} •• ${t.card_number}` : t.account_name ?? '—')

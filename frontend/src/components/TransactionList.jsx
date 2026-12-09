@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label'
 import CategoryPicker from './CategoryPicker'
 import { MobileFilters, MobileSort, SortHeader } from './TableControls'
 import { useMediaQuery } from '../media'
-import { OUTSIDE, accountText } from '../transactions'
+import { OUTSIDE, PROVISIONAL_HINT, accountText } from '../transactions'
 import TransactionDetail from './TransactionDetail'
 
 // Descrição clicável: abre os detalhes (também pelo teclado)
@@ -52,6 +52,7 @@ function Tags({ t, outside }) {
   return (
     <>
       {t.status === 'PENDING' && <Badge variant="outline" className="font-normal">pendente</Badge>}
+      {t.provisional && <Badge variant="outline" className="border-dashed font-normal" title={PROVISIONAL_HINT}>provisória</Badge>}
       {outside && OUTSIDE[t.kind] && (
         <Badge variant="secondary" className="font-normal" title={OUTSIDE[t.kind].hint}>{OUTSIDE[t.kind].label}</Badge>
       )}
@@ -200,6 +201,7 @@ export default memo(function TransactionList({ transactions, categories, onChang
           {showDate && <span className="tabular">{dayText(t.date, withYear)} · </span>}
           <CategoryPicker t={t} categories={categories} onChanged={onChanged} editable={editable} hint={ruleHint(t)} /> · {accountText(t)}
           {t.status === 'PENDING' && <> · <span className="text-foreground/70">pendente</span></>}
+          {t.provisional && <> · <span className="text-foreground/70">provisória</span></>}
           {outsideToggle && OUTSIDE[t.kind] && <> · {OUTSIDE[t.kind].label}</>}
         </p>
       </div>
