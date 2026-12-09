@@ -70,17 +70,17 @@ export default function App() {
             <span className="grid size-7 -skew-x-12 place-items-center bg-brand text-brand-foreground">
               <Wallet className="size-4 skew-x-12" />
             </span>
-            <span className="display -skew-x-6 text-xl tracking-wider">Finanças</span>
+            <span className="display -skew-x-6 text-xl tracking-wider uppercase">Finanças</span>
           </div>
 
           {/* Telas maiores: abas, perfil e tema visíveis */}
           <nav className="hidden h-full items-stretch md:flex">
             {PAGES.map((p) => (
               <button key={p.id} type="button" onClick={() => setPage(p.id)} aria-current={page === p.id ? 'page' : undefined}
-                className={cn('display relative px-4 text-sm tracking-wider transition-colors',
+                className={cn('relative px-4 font-menu text-base transition-colors',
                   'after:absolute after:inset-x-2 after:bottom-0 after:h-1 after:-skew-x-12 after:bg-brand after:transition-transform',
                   'focus-visible:bg-white/10 focus-visible:outline-none',
-                  page === p.id ? 'text-brand after:scale-x-100' : 'text-header-foreground/70 after:scale-x-0 hover:text-header-foreground')}>
+                  page === p.id ? 'text-brand after:scale-x-100' : 'text-header-foreground after:scale-x-0 hover:text-brand')}>
                 {p.label}
               </button>
             ))}
@@ -101,7 +101,7 @@ export default function App() {
 
           {/* Celular: tudo num menu */}
           <div className="ml-auto flex items-center gap-2 md:hidden">
-            <span className="display text-sm tracking-wider text-brand">{PAGES.find((p) => p.id === page).label}</span>
+            <span className="font-menu text-base text-brand">{PAGES.find((p) => p.id === page).label}</span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon-sm" className="border border-white/20 text-header-foreground hover:bg-white/10 hover:text-brand dark:hover:bg-white/10" aria-label="Menu"><Menu /></Button>

@@ -43,7 +43,7 @@ function CardTitle({
     <div
       data-slot="card-title"
       className={cn(
-        "flex items-center gap-2 font-heading text-base leading-snug font-normal tracking-wide uppercase before:h-4 before:w-1.5 before:shrink-0 before:-skew-x-12 before:bg-brand group-data-[size=sm]/card:text-sm",
+        "flex items-center gap-2 font-heading text-lg leading-snug font-normal tracking-wide before:h-4 before:w-1.5 before:shrink-0 before:-skew-x-12 before:bg-brand group-data-[size=sm]/card:text-sm",
         className
       )}
       {...props}

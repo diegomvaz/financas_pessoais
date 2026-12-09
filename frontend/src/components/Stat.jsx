@@ -7,7 +7,7 @@ export default function Stat({ icon: Icon, accent = 'var(--primary)', label, val
   return (
     <Card className="relative gap-2 border-t-4 py-4 sm:py-5" style={{ borderTopColor: accent }}>
       <CardHeader className="px-4 sm:px-5">
-        <CardDescription className="flex items-center justify-between gap-2 text-[0.7rem] font-medium tracking-wider uppercase">
+        <CardDescription className="flex items-center justify-between gap-2 text-sm">
           {label}
           <span className="grid size-6 shrink-0 -skew-x-12 place-items-center"
             style={{ background: `color-mix(in oklch, ${accent} 18%, transparent)`, color: accent }}>

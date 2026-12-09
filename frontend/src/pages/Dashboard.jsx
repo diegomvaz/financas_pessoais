@@ -225,7 +225,7 @@ export default function Dashboard({ profile, goToSettings }) {
 
       {/* Contas */}
       <section>
-        <h2 className="display mb-3 text-sm tracking-wider text-muted-foreground">Contas conectadas</h2>
+        <h2 className="display mb-3 text-base text-muted-foreground">Contas conectadas</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {accounts.map((a) => {
             const Icon = ACCOUNT_ICON[a.type] ?? Wallet
