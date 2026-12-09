@@ -298,7 +298,7 @@ const ChartCard = memo(function ChartCard({ series: raw, selected, onSelect, inc
     // flex-1 no conteúdo: o gráfico estica até a altura do cartão de categorias
     <Card className="lg:col-span-3">
       <CardHeader>
-        <CardTitle>Receitas e despesas</CardTitle>
+        <CardTitle>Resultado e despesas</CardTitle>
         <CardAction>
           <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
         </CardAction>

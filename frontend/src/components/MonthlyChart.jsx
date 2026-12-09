@@ -1,25 +1,47 @@
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { axisMoney, money, monthShort, monthTitle } from '../format'
 
-// Receitas x despesas por mês (colunas agrupadas). Cores da paleta validada
-// (--income/--expense), que já trocam com o tema. Clicar num mês abre o mês.
+// Resultado x despesas por mês (colunas agrupadas). O resultado é receitas − despesas,
+// com as receitas que a série trouxer (a média de 12 meses ou as do mês) e pode ser
+// negativo (a coluna desce do zero). Cores da paleta validada: --saved (o resultado,
+// como no Acumulado e no Patrimônio) e --expense, que já trocam com o tema. Clicar num
+// mês abre o mês.
 const baseConfig = {
-  income: { label: 'Receitas', color: 'var(--income)' },
+  result: { label: 'Resultado', color: 'var(--saved)' },
   expenses: { label: 'Despesas', color: 'var(--expense)' },
 }
+const ORDER = Object.keys(baseConfig)
+const signed = (v) => `${v >= 0 ? '+' : '−'} ${money(Math.abs(v))}`
 
-// `incomeLabel`: nome da série de receitas (ex.: "Receitas (média 12 meses)")
-export default function MonthlyChart({ series, selected, onSelect, incomeLabel }) {
-  const config = incomeLabel ? { ...baseConfig, income: { ...baseConfig.income, label: incomeLabel } } : baseConfig
-  const max = Math.max(0, ...series.flatMap((s) => [s.income, s.expenses]))
+// Rótulos nas duas colunas de cada mês (são só 6 meses), valor curto: o resultado com
+// sinal ("+3,2 mil"), acima da coluna e, num resultado negativo, logo acima do zero (de
+// onde a coluna desce), para não cair sobre os meses do eixo; as despesas acima da coluna,
+// em cinza. Contorno na cor do card para ficar legível sobre a grade.
+const short = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
+const shortSigned = (v) => `${v < 0 ? '−' : '+'}${short.format(Math.abs(v))}`
+const LABEL = { fontSize: 10, fontWeight: 500, stroke: 'var(--card)', strokeWidth: 3, paintOrder: 'stroke' }
+
+function BarLabel({ x, y, width, height, value, format, fill }) {
+  if (value == null) return null
+  return (
+    <text {...LABEL} x={x + width / 2} y={Math.min(y, y + height) - 5} textAnchor="middle" fill={fill}>
+      {format(value)}
+    </text>
+  )
+}
+
+// `incomeLabel`: nome das receitas na dica (ex.: "Receitas (média 12 meses)")
+export default function MonthlyChart({ series, selected, onSelect, incomeLabel = 'Receitas' }) {
+  const data = series.map((s) => ({ ...s, result: s.income - s.expenses }))
+  const max = Math.max(0, ...data.flatMap((s) => [Math.abs(s.result), s.expenses]))
 
   return (
-    <ChartContainer config={config} className="aspect-auto h-full min-h-64 w-full">
+    <ChartContainer config={baseConfig} className="aspect-auto h-full min-h-64 w-full">
       <BarChart
-        data={series}
-        barGap={2}
-        margin={{ top: 8, right: 0, left: 0, bottom: 0 }}
+        data={data}
+        barGap={6}
+        margin={{ top: 20, right: 0, left: 0, bottom: 0 }}
         onClick={(state) => state?.activeLabel && onSelect?.(state.activeLabel)}
         className="cursor-pointer"
         accessibilityLayer
@@ -43,24 +65,39 @@ export default function MonthlyChart({ series, selected, onSelect, incomeLabel }
           cursor={{ fill: 'var(--muted)', radius: 6 }}
           content={
             <ChartTooltipContent
-              className="min-w-44"
+              className="min-w-52"
               labelFormatter={(_, payload) => monthTitle(payload[0].payload.month)}
-              formatter={(value, name, item) => (
+              formatter={(value, name, item, index) => (
                 <>
                   <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: item.color }} />
                   <span className="flex flex-1 justify-between gap-4">
-                    <span className="text-muted-foreground">{config[name]?.label ?? name}</span>
-                    <span className="tabular font-medium text-foreground">{money(value)}</span>
+                    <span className="text-muted-foreground">{baseConfig[name]?.label ?? name}</span>
+                    <span className="tabular font-medium text-foreground">
+                      {name === 'result' ? signed(value) : money(value)}
+                    </span>
                   </span>
+                  {/* as receitas, de onde sai o resultado, embaixo das duas séries */}
+                  {index === ORDER.length - 1 && (
+                    <span className="mt-1 flex w-full justify-between gap-4 border-t pt-1">
+                      <span className="text-muted-foreground">{incomeLabel}</span>
+                      <span className="tabular font-medium text-foreground">{money(item.payload.income)}</span>
+                    </span>
+                  )}
                 </>
               )}
             />
           }
         />
         {/* mantém a ordem das barras (o padrão ordena por nome: despesas antes) */}
-        <ChartLegend content={<ChartLegendContent />} itemSorter={(item) => (item.dataKey === 'income' ? 0 : 1)} />
-        <Bar dataKey="income" fill="var(--color-income)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
-        <Bar dataKey="expenses" fill="var(--color-expenses)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+        <ChartLegend content={<ChartLegendContent />} itemSorter={(item) => ORDER.indexOf(item.dataKey)} />
+        {/* radius nas pontas: num resultado negativo, o Recharts inverte a barra e o arredondamento vai junto */}
+        <Bar dataKey="result" fill="var(--color-result)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
+          <LabelList dataKey="result" content={(p) => <BarLabel {...p} format={shortSigned} fill="var(--color-result)" />} />
+        </Bar>
+        <Bar dataKey="expenses" fill="var(--color-expenses)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
+          <LabelList dataKey="expenses" content={(p) => (
+            <BarLabel {...p} format={(v) => short.format(v)} fill="var(--muted-foreground)" />)} />
+        </Bar>
       </BarChart>
     </ChartContainer>
   )
