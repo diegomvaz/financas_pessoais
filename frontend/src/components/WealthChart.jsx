@@ -104,7 +104,6 @@ export default function WealthChart({ series }) {
           }
         />
         <ChartLegend content={<ChartLegendContent />} itemSorter={(item) => ORDER.indexOf(item.dataKey)} />
-        {/* radius nas pontas: em valores negativos, o Recharts inverte a barra e o arredondamento vai junto */}
         <Bar yAxisId="bars" dataKey="result" fill="var(--color-result)" radius={0} maxBarSize={18} isAnimationActive={false}>
           <LabelList dataKey="result" content={(p) => <BarLabel {...p} show={show.result} />} />
         </Bar>

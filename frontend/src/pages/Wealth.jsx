@@ -11,11 +11,9 @@ import { CLEAR, EMPTY_FILTERS } from '../filters'
 import { useIncomeMode, wealthByIncomeMode } from '../incomeMode'
 import { investmentSubtype, money, monthShort, monthTitle } from '../format'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 
@@ -30,9 +28,7 @@ const signed = (v) => `${v >= 0 ? '+' : '−'} ${money(Math.abs(v))}`
 export default function Wealth({ profile }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
-  const [table, setTable] = useState(false)
   const [incomeMode, setIncomeMode] = useIncomeMode()  // o mesmo alternante da visão Mensal
-  const avgIncome = incomeMode === 'avg'
   const [categories, setCategories] = useState(null)
   const [reload, setReload] = useState(0)
   const refresh = useCallback(() => setReload((n) => n + 1), [])
@@ -123,10 +119,6 @@ export default function Wealth({ profile }) {
         <div>
           <p className="text-sm text-muted-foreground">Patrimônio</p>
           <h1 className="display text-3xl">{periodText}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Para onde foi o resultado de cada mês: economizado, investido, gasto em algo
-            extraordinário (carro, imóvel, empréstimo) ou o que ficou em conta.
-          </p>
         </div>
         {/* o seletor mostra na hora o período pedido, antes de os dados chegarem */}
         <YearPicker months={data.months} value={year} onChange={chooseYear} />
@@ -141,15 +133,15 @@ export default function Wealth({ profile }) {
             <span className="block">investimentos {money(net.investments)}</span>
             <span className="block">+ contas {money(net.accounts)}</span>
           </>} />
-        <Stat icon={PiggyBank} accent="var(--saved)" label="Economizado" value={signed(saved)}
+        <Stat icon={PiggyBank} label="Economizado" value={signed(saved)}
           valueClass={saved >= 0 ? 'text-positive' : 'text-negative'}
           note="receitas − despesas, sem as extraordinárias" />
-        <Stat icon={Sparkles} accent="var(--extraordinary)" label="Extraordinário" value={signed(-extra)}
+        <Stat icon={Sparkles} label="Extraordinário" value={signed(-extra)}
           valueClass={extra > 0 ? 'text-negative' : 'text-positive'}  // extra = saídas − entradas
           note={extra >= 0 ? 'saídas − entradas extraordinárias' : 'entrou mais do que saiu'} />
         {/* extra = saídas − entradas; no resultado, o extraordinário entra com o sinal do
             gráfico (+ entrou, − saiu): o quanto o patrimônio mudou no período */}
-        <Stat icon={TrendingUp} accent={saved - extra >= 0 ? 'var(--positive)' : 'var(--negative)'} label="Resultado do ano" value={signed(saved - extra)}
+        <Stat icon={TrendingUp} label="Resultado do ano" value={signed(saved - extra)}
           valueClass={saved - extra >= 0 ? 'text-positive' : 'text-negative'}
           note={<>
             <span className="block">economizado {signed(saved)}</span>
@@ -161,7 +153,6 @@ export default function Wealth({ profile }) {
         <Card>
           <CardHeader>
             <CardTitle>Composição do patrimônio</CardTitle>
-            <CardDescription>Hoje, por aplicação e conta · sem bens, dívidas e faturas a pagar</CardDescription>
           </CardHeader>
           <CardContent><Composition items={net.items} total={net.total} selected={investment}
             onSelect={selectInvestment} /></CardContent>
@@ -169,7 +160,6 @@ export default function Wealth({ profile }) {
         <Card>
           <CardHeader>
             <CardTitle>Extraordinários por categoria</CardTitle>
-            <CardDescription>{monthShort(first)} a {monthShort(data.month)} · + entrou, − saiu</CardDescription>
           </CardHeader>
           <CardContent><CategoryBars categories={byCategory} selected={filters.categories} onSelect={filterCategory}
             signed empty="Nenhuma transação extraordinária no período." /></CardContent>
@@ -179,14 +169,10 @@ export default function Wealth({ profile }) {
       <Card>
         <CardHeader>
           <CardTitle>Para onde foi o dinheiro</CardTitle>
-          <CardDescription>Por mês, em {data.year} · economizado e extraordinário em barras, patrimônio em linha</CardDescription>
-          <CardAction>
-            <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
-          </CardAction>
           <IncomeModeTabs value={incomeMode} onChange={setIncomeMode} />
         </CardHeader>
         <CardContent>
-          {table ? <MonthsTable series={series} avgIncome={avgIncome} /> : <WealthChart series={series} />}
+          <WealthChart series={series} />
           <p className="mt-3 text-xs text-muted-foreground">
             Patrimônio: ponto cheio é o saldo real (o app guarda uma foto a cada sincronização); ponto vazado
             é estimado a partir do mês seguinte, descontando o que entrou e saiu, sem a valorização dos
@@ -248,43 +234,10 @@ function YearPicker({ months, value, onChange }) {
   )
 }
 
-function MonthsTable({ series, avgIncome }) {
-  const cols = [
-    ['income', avgIncome ? 'Receitas (média do período)' : 'Receitas'], ['expenses', 'Despesas'], ['result', 'Economizado'],
-    ['invested', 'Investido'], ['extraordinary', 'Extraordinário'], ['free', 'Sobra'],
-    ['net_worth', 'Patrimônio'],
-  ]
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Mês</TableHead>
-          {cols.map(([k, label]) => <TableHead key={k} className="text-right">{label}</TableHead>)}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {series.map((s) => (
-          <TableRow key={s.month}>
-            <TableCell>{monthShort(s.month)}</TableCell>
-            {cols.map(([k]) => {
-              const v = k === 'extraordinary' ? -s[k] : s[k]  // como no gráfico: + entrou, − saiu
-              return (
-                <TableCell key={k} className={cn('tabular text-right', (k === 'result' || k === 'free') && v < 0 && 'text-negative')}>
-                  {k === 'net_worth' && s.net_worth_estimated && <span title="estimado">≈ </span>}{v == null ? '—' : money(v)}
-                </TableCell>
-              )
-            })}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  )
-}
-
 const monthYear = (iso) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 
 // Composição do patrimônio: cada aplicação e conta, com a barra proporcional à maior,
-// o valor e a % do total. Aplicação em roxo (a cor de Investido), conta em cinza; o
+// o valor e a % do total. Aplicação em petróleo (a cor de Investido), conta em cinza; o
 // tipo vem escrito na linha de detalhe, então a cor não é a única pista.
 // Cada aplicação é clicável (`onSelect`): mostra as movimentações dela na tabela de baixo.
 function Composition({ items, total, selected, onSelect }) {
@@ -323,8 +276,8 @@ function Composition({ items, total, selected, onSelect }) {
                 </span>
               </span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-muted">
-              <div className={cn('h-full rounded-full', x.kind === 'investment' ? 'bg-[var(--invested)]' : 'bg-muted-foreground/50')}
+            <div className="h-2.5 overflow-hidden bg-muted">
+              <div className={cn('h-full', x.kind === 'investment' ? 'bg-[var(--invested)]' : 'bg-muted-foreground/50')}
                 style={{ width: `${Math.max(0, (x.balance / max) * 100)}%` }} />
             </div>
           </Row>
