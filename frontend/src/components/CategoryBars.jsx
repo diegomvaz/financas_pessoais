@@ -22,29 +22,51 @@ const byLabel = (list) => {
 // última linha visível indica que há mais.
 // `signed`: valores com sinal (positivo = entrou, negativo = saiu), como nos
 // extraordinários; a barra e a % usam o valor absoluto, a cor diz a direção.
+// `averages` ({ rótulo: média mensal }, opcional): compara cada categoria com a média dela —
+// um traço na barra marca a média e, ao lado do nome, quanto o valor ficou acima (vermelho)
+// ou abaixo (verde) dela; perto da média (até 5%), "na média".
 const NONE = []
+const pct = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
+
+function VsAverage({ value, average }) {
+  if (!average) return null
+  const diff = (value - average) / average
+  if (Math.abs(diff) < 0.05) return <span className="shrink-0 text-xs text-muted-foreground">na média</span>
+  return (
+    <span className={cn('shrink-0 text-xs tabular', diff > 0 ? 'text-negative' : 'text-positive')}>
+      {diff > 0 ? '↑' : '↓'} {pct.format(Math.abs(diff))}
+    </span>
+  )
+}
+
 export default memo(function CategoryBars({ categories: raw, selected = NONE, onSelect, signed = false,
-  empty = 'Nenhuma despesa neste mês.' }) {
+  averages, empty = 'Nenhuma despesa neste mês.' }) {
   const categories = useMemo(() => byLabel(raw), [raw])
   if (!categories.length) {
     return <p className="py-8 text-center text-sm text-muted-foreground">{empty}</p>
   }
   const total = categories.reduce((s, c) => s + c.total, 0)
-  const max = categories[0].total
+  const avgOf = (c) => averages?.[c.label] ?? null
+  // a escala também cabe as médias, para o traço não sair da barra
+  const max = Math.max(categories[0].total, ...categories.map((c) => avgOf(c) ?? 0))
 
   return (
     // -mx-2/px-2: espaço para o fundo das linhas, que passa 0,5rem de cada lado
     <div className="-mx-2 max-h-[19.5rem] space-y-0.5 overflow-y-auto overscroll-contain px-2">
       {categories.map((c) => {
         const active = selected.includes(c.label)
+        const average = avgOf(c)
         return (
           <button key={c.label} type="button" onClick={() => onSelect?.(c.label)} aria-pressed={active}
-            title={`${c.count} transações · ${active ? 'clique para tirar o filtro' : 'clique para ver na lista'}`}
+            title={`${c.count} transações${average ? ` · média 12 meses: ${money(average)}` : ''} · ${active ? 'clique para tirar o filtro' : 'clique para ver na lista'}`}
             className={cn('-mx-2 block w-[calc(100%+1rem)] cursor-pointer rounded-md px-2 py-1.5 text-left transition-[opacity,background-color]',
               'hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 focus-visible:outline-none',
               active && 'bg-muted/60', selected.length > 0 && !active && 'opacity-50 hover:opacity-100')}>
             <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
-              <span className={cn('truncate', active && 'font-medium')}>{c.label}</span>
+              <span className="flex min-w-0 items-baseline gap-2">
+                <span className={cn('truncate', active && 'font-medium')}>{c.label}</span>
+                <VsAverage value={c.total} average={average} />
+              </span>
               <span className="shrink-0 tabular">
                 <span className={cn('font-medium', signed && c.net > 0 && 'text-positive')}>
                   {signed && (c.net > 0 ? '+ ' : '− ')}{money(c.total)}
@@ -54,9 +76,13 @@ export default memo(function CategoryBars({ categories: raw, selected = NONE, on
                 </span>
               </span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-muted">
+            <div className="relative h-2 rounded-full bg-muted">
               <div className={cn('h-full rounded-full', signed && c.net > 0 ? 'bg-income' : 'bg-expense')}
                 style={{ width: `${(c.total / max) * 100}%` }} />
+              {average > 0 && (
+                <div className="absolute -top-0.5 h-3 w-0.5 -translate-x-1/2 rounded-full bg-foreground/70"
+                  style={{ left: `${(average / max) * 100}%` }} />
+              )}
             </div>
           </button>
         )

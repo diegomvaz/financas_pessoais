@@ -31,3 +31,13 @@ export function averageFromFirstData(series, values) {
   const used = values.slice(first)
   return Math.round((used.reduce((sum, v) => sum + v, 0) / used.length) * 100) / 100
 }
+
+/**
+ * Média mensal das despesas de cada categoria (rótulo da tela) nos meses de `series`, a
+ * partir do primeiro mês com dados, como a linha de média do gráfico: { rótulo: média }.
+ */
+export function categoryAverages(series) {
+  const labels = new Set(series.flatMap((s) => Object.keys(s.categories ?? {}).map(categoryPt)))
+  return Object.fromEntries([...labels].map((label) => [label,
+    averageFromFirstData(series, categoryExpenses(series, [label]).map((s) => s.expenses))]))
+}

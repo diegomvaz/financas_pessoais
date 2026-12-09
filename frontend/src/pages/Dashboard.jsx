@@ -8,7 +8,7 @@ import RefreshButton from '../components/RefreshButton'
 import Stat from '../components/Stat'
 import TransactionList from '../components/TransactionList'
 import { dateShort, money, monthShort, monthTitle, timeAgo, dateTime } from '../format'
-import { averageFromFirstData, categoriesText, categoryExpenses } from '../categorySeries'
+import { averageFromFirstData, categoriesText, categoryAverages, categoryExpenses } from '../categorySeries'
 import { EMPTY_FILTERS } from '../filters'
 import { useIncomeMode } from '../incomeMode'
 import { useMediaQuery } from '../media'
@@ -200,7 +200,7 @@ export default function Dashboard({ profile, goToSettings }) {
             <CardDescription>{monthTitle(data.month)} · sem fatura, investimentos{data.with_extraordinary ? '' : ', extraordinários'} e transferências entre suas contas</CardDescription>
           </CardHeader>
           <CardContent><CategoryBars categories={summary.categories} selected={txFilters.categories}
-            onSelect={filterCategory} /></CardContent>
+            onSelect={filterCategory} averages={categoryAverages(series)} /></CardContent>
         </Card>
       </section>
 
