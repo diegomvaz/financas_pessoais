@@ -68,25 +68,26 @@ export default function MonthlyChart({ series, selected, kind = 'expenses', labe
           cursor={{ fill: 'var(--muted)' }}
           content={
             <ChartTooltipContent
-              className="min-w-52"
+              // largura fixa: sem ela, a caixa soma as linhas de baixo à de cima e fica larga demais
+              className={result ? 'w-68' : 'w-56'}
               labelFormatter={(_, payload) => monthTitle(payload[0].payload.month)}
               formatter={(value, name, item) => (
                 <>
                   <span className="size-2.5 shrink-0 " style={{ background: colorOf(value) }} />
-                  <span className="flex flex-1 justify-between gap-4">
+                  <span className="flex flex-1 justify-between gap-3">
                     <span className="text-muted-foreground">{label}</span>
                     <span className="tabular font-medium text-foreground">{result ? signed(value) : money(value)}</span>
                   </span>
                   <span className="mt-1 w-full space-y-0.5 border-t pt-1">
                     {/* no resultado, as receitas e despesas de onde ele sai */}
                     {result && [[incomeLabel, item.payload.income], ['Despesas', item.payload.expenses]].map(([l, v]) => (
-                      <span key={l} className="flex justify-between gap-4">
+                      <span key={l} className="flex justify-between gap-3">
                         <span className="text-muted-foreground">{l}</span>
                         <span className="tabular font-medium text-foreground">{money(v)}</span>
                       </span>
                     ))}
                     {average != null && (
-                      <span className="flex justify-between gap-4">
+                      <span className="flex justify-between gap-3">
                         <span className="text-muted-foreground">Média 12 meses</span>
                         <span className="tabular font-medium text-foreground">{result ? signed(average) : money(average)}</span>
                       </span>
@@ -97,7 +98,6 @@ export default function MonthlyChart({ series, selected, kind = 'expenses', labe
             />
           }
         />
-        {/* radius nas pontas: num resultado negativo, o Recharts inverte a barra e o arredondamento vai junto */}
         <Bar dataKey="value" fill="var(--color-value)" radius={0} maxBarSize={36} isAnimationActive={false}>
           {result && series.map((s) => <Cell key={s.month} fill={resultColor(s.value)} />)}
           <LabelList dataKey="value" content={(p) => (

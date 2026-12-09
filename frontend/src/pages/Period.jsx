@@ -193,9 +193,6 @@ export default function Period({ profile }) {
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle>{avg ? 'Despesas por categoria, por mês' : 'Despesas por categoria'}</CardTitle>
-              <CardDescription>
-                {periodText} · sem fatura, investimentos{data.with_extraordinary ? '' : ', extraordinários'} e transferências entre suas contas
-              </CardDescription>
             </CardHeader>
             <CardContent><CategoryBars categories={categoryTotals} selected={filters.categories}
               onSelect={filterCategory} empty="Nenhuma despesa no período." /></CardContent>
