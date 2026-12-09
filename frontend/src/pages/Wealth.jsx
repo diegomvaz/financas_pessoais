@@ -179,7 +179,7 @@ export default function Wealth({ profile }) {
       <Card>
         <CardHeader>
           <CardTitle>Para onde foi o dinheiro</CardTitle>
-          <CardDescription>Por mês, em {data.year} · economizado e extraordinário à esquerda, patrimônio no eixo da direita</CardDescription>
+          <CardDescription>Por mês, em {data.year} · economizado e extraordinário em barras, patrimônio em linha</CardDescription>
           <CardAction>
             <Button variant="ghost" size="sm" onClick={() => setTable((v) => !v)}>{table ? 'Gráfico' : 'Tabela'}</Button>
           </CardAction>
