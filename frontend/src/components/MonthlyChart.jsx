@@ -1,16 +1,18 @@
-import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { axisMoney, money, monthShort, monthTitle } from '../format'
 
 // Resultado x despesas por mês (colunas agrupadas). O resultado é receitas − despesas,
 // com as receitas que a série trouxer (a média de 12 meses ou as do mês) e pode ser
-// negativo (a coluna desce do zero). Cores da paleta validada: --saved (o resultado,
-// como no Acumulado e no Patrimônio) e --expense, que já trocam com o tema. O mês
+// negativo (a coluna desce do zero). Cores da paleta validada, que já trocam com o tema:
+// o resultado pelo sinal, como o valor do card Resultado (--positive verde, --negative
+// vermelho, distinto do laranja das despesas), e --expense nas despesas. O mês
 // escolhido fica em destaque no eixo (`selected`). Com `expensesLabel` (uma categoria filtrada), só as despesas, com esse nome.
 const baseConfig = {
-  result: { label: 'Resultado', color: 'var(--saved)' },
+  result: { label: 'Resultado', color: 'var(--positive)' },
   expenses: { label: 'Despesas', color: 'var(--expense)' },
 }
+const resultColor = (v) => (v < 0 ? 'var(--negative)' : 'var(--positive)')
 const signed = (v) => `${v >= 0 ? '+' : '−'} ${money(Math.abs(v))}`
 
 // Rótulos nas duas colunas de cada mês (são só 6 meses), valor curto: o resultado com
@@ -70,7 +72,7 @@ export default function MonthlyChart({ series, selected, incomeLabel = 'Receitas
               labelFormatter={(_, payload) => monthTitle(payload[0].payload.month)}
               formatter={(value, name, item, index) => (
                 <>
-                  <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: item.color }} />
+                  <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: name === 'result' ? resultColor(value) : item.color }} />
                   <span className="flex flex-1 justify-between gap-4">
                     <span className="text-muted-foreground">{config[name]?.label ?? name}</span>
                     <span className="tabular font-medium text-foreground">
@@ -94,7 +96,8 @@ export default function MonthlyChart({ series, selected, incomeLabel = 'Receitas
         {/* radius nas pontas: num resultado negativo, o Recharts inverte a barra e o arredondamento vai junto */}
         {!only && (
           <Bar dataKey="result" fill="var(--color-result)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
-            <LabelList dataKey="result" content={(p) => <BarLabel {...p} format={shortSigned} fill="var(--color-result)" />} />
+            {data.map((s) => <Cell key={s.month} fill={resultColor(s.result)} />)}
+            <LabelList dataKey="result" content={(p) => <BarLabel {...p} format={shortSigned} fill={resultColor(p.value)} />} />
           </Bar>
         )}
         <Bar dataKey="expenses" fill="var(--color-expenses)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
