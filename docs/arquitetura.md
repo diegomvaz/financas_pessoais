@@ -302,14 +302,13 @@ pendente cancelada) continua no banco local.
 ## Frontend
 
 React 19 com Vite, Tailwind CSS v4 e componentes do shadcn/ui (`src/components/ui`,
-gerados pela CLI do shadcn; o lint os ignora). O tema claro/escuro usa o atributo
-`data-theme` no `<html>`.
+gerados pela CLI do shadcn; o lint os ignora). Só há o tema claro: as classes `dark:`
+dos componentes ficam presas a um atributo `data-theme=dark` que o app nunca aplica.
 
 - **App instalável**: `public/manifest.webmanifest` (`display: standalone`) e as tags
   `apple-mobile-web-app-*` do `index.html` fazem o atalho da tela inicial abrir sem a
   barra do navegador. Ícones em `public/` (`icon.svg` e os PNGs gerados dele; o
-  `favicon.svg` é o da aba). A cor da barra de status (`theme-color`) segue o tema,
-  pelo script do `index.html` e por `theme.js`. O nginx serve o manifesto como
+  `favicon.svg` é o da aba). A cor da barra de status (`theme-color`) é a do cabeçalho. O nginx serve o manifesto como
   `application/manifest+json`, que o `mime.types` dele não traz.
 - **Funções puras** ficam em arquivos `.js` testáveis isoladamente: `format.js`
   (moeda, datas, tradução das categorias), `sort.js` (ordenação por várias colunas),

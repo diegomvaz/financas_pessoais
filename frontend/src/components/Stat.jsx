@@ -1,8 +1,8 @@
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 
-// Indicador do topo das páginas: faixa e ícone na cor principal (petróleo no claro, ciano no
-// escuro), iguais em todos os cards; rótulo, valor e uma nota
+// Indicador do topo das páginas: faixa e ícone na cor principal (azul-petróleo),
+// iguais em todos os cards; rótulo, valor e uma nota
 const accent = 'var(--primary)'
 
 export default function Stat({ icon: Icon, label, value, valueClass, note }) {

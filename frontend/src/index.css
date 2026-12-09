@@ -5,8 +5,8 @@
 @import "@fontsource-variable/oswald";
 @import "@fontsource-variable/exo-2";
 
-/* Tema: atributo data-theme no <html>, aplicado por index.html antes da
-   renderização e alternado por theme.js (claro, escuro ou o do sistema). */
+/* Só o tema claro. As classes dark: dos componentes do shadcn ficam presas a um atributo
+   que nunca é aplicado; sem isso, o Tailwind as ligaria pelo tema escuro do sistema. */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 @theme inline {
@@ -113,52 +113,6 @@
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: oklch(0.708 0 0);
-}
-
-:root[data-theme='dark'] {
-    color-scheme: dark;
-    --income: #338ced;
-    --expense: #f08a6c;
-    --positive: #38b39a;
-    --negative: #ee6a55;
-    --saved: #36a5c0;
-    --invested: #36a5c0;
-    --extraordinary: #f08a6c;
-    --brand: oklch(0.8 0.07 220);
-    --brand-foreground: oklch(0.18 0.02 250);
-    --header: oklch(0.13 0.01 250);
-    --header-foreground: oklch(0.97 0.005 240);
-    --background: oklch(0.17 0.01 250);
-    --foreground: oklch(0.96 0.005 240);
-    --card: oklch(0.215 0.012 250);
-    --card-foreground: oklch(0.96 0.005 240);
-    --popover: oklch(0.23 0.012 250);
-    --popover-foreground: oklch(0.96 0.005 240);
-    --primary: oklch(0.82 0.15 205);
-    --primary-foreground: oklch(0.18 0.02 250);
-    --secondary: oklch(0.28 0.015 250);
-    --secondary-foreground: oklch(0.96 0.005 240);
-    --muted: oklch(0.27 0.012 250);
-    --muted-foreground: oklch(0.72 0.012 245);
-    --accent: oklch(0.29 0.02 240);
-    --accent-foreground: oklch(0.96 0.005 240);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 11%);
-    --input: oklch(1 0 0 / 16%);
-    --ring: oklch(0.82 0.15 205 / 70%);
-    --chart-1: oklch(0.72 0.14 210);
-    --chart-2: oklch(0.72 0.17 45);
-    --chart-3: oklch(0.7 0.14 160);
-    --chart-4: oklch(0.68 0.17 290);
-    --chart-5: oklch(0.82 0.15 85);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
 }
 
 @layer base {

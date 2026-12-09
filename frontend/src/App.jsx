@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Check, Menu, Moon, Sun, Wallet } from 'lucide-react'
+import { Check, Menu, Wallet } from 'lucide-react'
 import { api, setProfile } from './api'
 import Dashboard from './pages/Dashboard'
 import Period from './pages/Period'
 import Settings from './pages/Settings'
 import Wealth from './pages/Wealth'
-import { useTheme } from './theme'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -26,7 +25,6 @@ export default function App() {
   const [profile, setActive] = useState(null)
   const [page, setPage] = useState('dashboard')
   const [error, setError] = useState('')
-  const [theme, toggleTheme] = useTheme()
 
   useEffect(() => {
     api.get('/api/config')
@@ -58,12 +56,9 @@ export default function App() {
     )
   }
 
-  const ThemeIcon = theme === 'dark' ? Sun : Moon
-  const themeLabel = theme === 'dark' ? 'Modo claro' : 'Modo escuro'
-
   return (
     <div className="min-h-svh">
-      {/* Cabeçalho escuro nos dois temas, com a cor de destaque */}
+      {/* Cabeçalho escuro, com a cor de destaque */}
       <header className="sticky top-0 z-30 bg-header text-header-foreground">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
@@ -94,9 +89,6 @@ export default function App() {
                 </SelectContent>
               </Select>
             )}
-            <Button variant="ghost" size="icon-sm" className="text-header-foreground hover:bg-white/10 hover:text-brand dark:hover:bg-white/10" onClick={toggleTheme} aria-label={themeLabel} title={themeLabel}>
-              <ThemeIcon />
-            </Button>
           </div>
 
           {/* Celular: tudo num menu */}
@@ -125,10 +117,6 @@ export default function App() {
                     ))}
                   </>
                 )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={toggleTheme}>
-                  <ThemeIcon /> {themeLabel}
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
