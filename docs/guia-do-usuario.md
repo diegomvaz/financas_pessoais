@@ -73,13 +73,12 @@ entraria duas vezes. Na lista de transações, esses pagamentos aparecem em cinz
 
 **E investimentos?** Aplicar, resgatar ou comprar cripto não é receita nem despesa:
 o dinheiro só muda de lugar. Essas transações ficam fora dos totais, aparecem com o
-selo "investimento" e o cartão **Resultado** mostra quanto você investiu (ou resgatou)
-no mês. Rendimentos e dividendos contam como receita.
+selo "investimento" e as aplicações e resgates aparecem em **Patrimônio**. Rendimentos e dividendos contam como receita.
 
 **E valores grandes e pontuais?** Compra de carro ou imóvel, quitação de empréstimo
 e outros valores fora do comum distorcem o mês. Abra os detalhes da transação (clique
 na linha) e ligue **Extraordinário**: ela sai de receitas, despesas, gráfico e média,
-ganha o selo "extraordinário", e o cartão **Resultado** mostra o valor à parte. A
+e ganha o selo "extraordinário". A
 categoria continua a mesma (pode trocá-la normalmente), e a transação aparece na
 página **Patrimônio**, somada na sua categoria. Vale para saídas e para entradas (por
 exemplo, o dinheiro de um empréstimo ou a venda de um carro). Para ver o mês com elas,

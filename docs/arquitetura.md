@@ -215,9 +215,7 @@ pendente cancelada) continua no banco local.
   impedem o par: na fatura paga por boleto, quem recebe é o banco do cartão.
 - **Investimentos ficam fora de receitas e despesas**: aplicar (inclusive comprar
   cripto, que a Pluggy classifica como `Variable income`) e resgatar só mudam o
-  dinheiro de lugar. O painel mostra à parte o saldo do mês ("R$ X investidos" ou
-  "resgatados", no cartão Resultado), e a lista marca essas linhas como
-  "investimento". Rendimentos e dividendos continuam como receita. A lista de
+  dinheiro de lugar. A lista marca essas linhas como "investimento". Rendimentos e dividendos continuam como receita. A lista de
   categorias está em `financas/reports.py` (`INVESTMENT_CATEGORIES`).
 - **Extraordinário fica fora da visão mensal**: marcação sua, à parte da categoria
   (tabela `extraordinary`, por perfil e id da transação, sem chave estrangeira, como

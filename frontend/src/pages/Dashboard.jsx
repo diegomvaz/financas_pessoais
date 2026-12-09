@@ -180,8 +180,7 @@ export default function Dashboard({ profile, goToSettings }) {
           note={prev && <Delta now={summary.expenses} before={prev.expenses} month={prev.month} />} />
         <Stat icon={Scale} label="Resultado" value={`${result >= 0 ? '+' : '−'} ${money(Math.abs(result))}`}
           valueClass={result >= 0 ? 'text-positive' : 'text-negative'}
-          note={<>{avgIncome ? 'média de receitas − despesas' : 'receitas − despesas'}<InvestedNote value={summary.invested} />
-            <ExtraordinaryNote value={summary.extraordinary} included={data.with_extraordinary} /></>} />
+          note={avgIncome ? 'média de receitas − despesas' : 'receitas − despesas'} />
         <Stat icon={Wallet} label="Saldo em contas" value={money(balance.value)}
           valueClass={balance.value < 0 ? 'text-negative' : undefined}
           note={!balance.date ? 'contas bancárias, hoje'
@@ -287,30 +286,6 @@ function MonthPicker({ months: withData, value, onChange }) {
         <ChevronRight />
       </Button>
     </div>
-  )
-}
-
-// Investimentos ficam fora de receitas e despesas; aqui aparece o saldo do mês
-function InvestedNote({ value }) {
-  if (!value) return null
-  return (
-    <span className="mt-0.5 block" title="Aplicações menos resgates no mês; não entram em receitas nem despesas">
-      {money(Math.abs(value))} {value > 0 ? 'investidos' : 'resgatados'}
-    </span>
-  )
-}
-
-// Extraordinários (carro, imóvel, empréstimo...): fora do resultado, salvo com o
-// interruptor "Incluir extraordinárias" (`included`); detalhe na visão de patrimônio
-function ExtraordinaryNote({ value, included }) {
-  if (!value) return null
-  const text = `${money(Math.abs(value))} ${value > 0 ? 'em extraordinários' : 'de entradas extraordinárias'}`
-  return (
-    <span className="mt-0.5 block" title={included
-      ? 'Valores grandes e pontuais, contados no resultado: entradas em receitas, saídas em despesas. Veja em Patrimônio'
-      : 'Valores grandes e pontuais; não entram em receitas nem despesas. Veja em Patrimônio'}>
-      {included ? `inclui ${text}` : text}
-    </span>
   )
 }
 
