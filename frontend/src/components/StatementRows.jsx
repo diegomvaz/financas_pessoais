@@ -106,7 +106,9 @@ export default function StatementRows({ rows }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
+      {/* No celular, a busca, os filtros e a ordenação ficam presos no topo ao rolar,
+          como na lista de transações (a lista do celular não tem cabeçalho) */}
+      <div className="sticky top-14 z-20 -mx-(--card-spacing) flex gap-2 bg-card px-(--card-spacing) py-2 md:static md:mx-0 md:px-0 md:py-0">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" placeholder="Buscar pela descrição do arquivo ou da Pluggy" value={query}

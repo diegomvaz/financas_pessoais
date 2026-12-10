@@ -41,6 +41,9 @@ Tailscale ([deploy](docs/deploy.md#conta-pessoal-só-pela-rede-tailscale)).
 - Validação: importa a fatura do cartão em OFX (Nubank), confere lançamento a lançamento
   com o que veio pela Pluggy e cria transações provisórias com o que ela ainda não trouxe,
   trocadas pelas de verdade quando chegam
+- Extrato diário: grava os saldos de contas e investimentos a cada sync e confere, dia a
+  dia, o saldo esperado pelas transações com o informado, os investimentos com as contas
+  e as transferências entre contas, com alertas do que não fecha
 - Seletor de perfil quando os dois estão configurados
 
 ## Stack
@@ -94,6 +97,7 @@ financas/            backend (pacote Python)
   reports.py         consultas do painel (sempre filtradas por perfil)
   transfers.py       pares de transferências entre suas contas e de pagamentos de fatura
   statements.py      faturas importadas em OFX: leitura, conferência e transações provisórias
+  ledger.py          extrato diário: saldos gravados, saldo esperado e alertas
   rules.py           regras de categoria suas (transação, descrição, cartão) e CLI
   db.py              schema SQLite, migração e gravação
   backup.py          cópia consistente do banco (CLI)

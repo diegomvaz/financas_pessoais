@@ -222,6 +222,31 @@ Os totais da conferência somam os gastos da fatura menos os estornos e crédito
 pagamento da fatura anterior. Remover uma fatura importada (lixeira) tira também as
 provisórias dela. Os arquivos ficam só no banco local; a pasta do projeto ignora `*.ofx`.
 
+## Validação (extrato diário)
+
+Na mesma tela, a aba **Extrato diário** confere se o que a Pluggy trouxe fecha: para
+o mês escolhido, mostra dia a dia quanto entrou e saiu de cada conta, qual deveria ser
+o saldo no fim do dia e o saldo que a Pluggy informou.
+
+- A Pluggy só informa o saldo de agora. Por isso o app grava o saldo de cada conta e de
+  cada investimento a cada sincronização: só dá para conferir a partir da data em que
+  começou a gravar. Antes disso, o saldo é reconstruído pelas transações (estimado).
+  A primeira gravação é a **referência**: o saldo calculado parte dela, então ela não
+  confere nada; o "bate" aparece a partir da segunda.
+- **Alertas**: *erro* quando o saldo informado não bate com as transações (falta ou sobra
+  alguma) ou quando uma aplicação ou resgate não tem a transação na conta; *conferir*
+  para diferenças que podem ter explicação: valor diferente entre o investimento e a
+  conta, transferência entre suas contas sem a outra ponta, pagamento de fatura sem o
+  lado do cartão, rendimento estranho. Clique num alerta para abrir o dia.
+- **Contas no mês** e **Investimentos no mês**: o saldo inicial, as entradas e saídas
+  (aplicações e resgates), o saldo calculado pelas movimentações, o último saldo
+  informado e a diferença. Nos investimentos, a diferença é o rendimento; fica em
+  vermelho quando foge do esperado (pode faltar um movimento).
+- **Extrato dia a dia**: os dias com alerta já vêm abertos. Cada dia mostra para onde o
+  dinheiro foi (entre contas, fatura, investimento), e, para cada conta e investimento, o
+  saldo calculado, o informado e a diferença, com as transações e os movimentos. Quando o saldo informado já inclui lançamentos datados
+  para o dia útil seguinte (fim de semana), isso aparece como explicação, não como erro.
+
 ## Demonstração
 
 O perfil **Demonstração** mostra dados fictícios do banco de testes da Pluggy. É o

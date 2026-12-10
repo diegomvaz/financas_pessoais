@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, CheckCheck, Clock, FileUp, Trash2 } from 'lucide-react'
 import { api } from '../api'
 import ConfirmDialog from '../components/ConfirmDialog'
+import DailyLedger from '../components/DailyLedger'
 import StatementRows from '../components/StatementRows'
 import Stat from '../components/Stat'
 import { billMonth } from '../details'
@@ -39,12 +40,49 @@ async function readText(file) {
   }
 }
 
+const SECTION_KEY = 'financas.validation'
+const SECTIONS = [
+  { id: 'statements', label: 'Faturas do cartão' },
+  { id: 'ledger', label: 'Extrato diário' },
+]
+
 /**
- * Validação: faturas do cartão importadas de arquivo OFX (Nubank) e a conferência
- * com o que veio pela Pluggy. O que a Pluggy ainda não trouxe vira transação
- * provisória, que some quando a transação de verdade chega.
+ * Validação: conferências dos dados da Pluggy, em duas seções. Faturas do cartão:
+ * as importadas em OFX e a conferência com a Pluggy. Extrato diário: os saldos das
+ * contas e dos investimentos dia a dia, para onde o dinheiro foi e os alertas.
  */
 export default function Validation({ profile }) {
+  const [section, setSection] = useState(() => {
+    try { return localStorage.getItem(SECTION_KEY) === 'ledger' ? 'ledger' : 'statements' } catch { return 'statements' }
+  })
+  const choose = (id) => {
+    setSection(id)
+    try { localStorage.setItem(SECTION_KEY, id) } catch { /* modo privado: vale só nesta sessão */ }
+  }
+  return (
+    <>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm text-muted-foreground">Validação</p>
+          <h1 className="display text-3xl">{SECTIONS.find((s) => s.id === section).label}</h1>
+        </div>
+        <Tabs value={section} onValueChange={choose}>
+          <TabsList aria-label="O que conferir">
+            {SECTIONS.map((s) => <TabsTrigger key={s.id} value={s.id}>{s.label}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+      </div>
+      {section === 'statements' ? <Statements profile={profile} /> : <DailyLedger />}
+    </>
+  )
+}
+
+/**
+ * Faturas do cartão importadas de arquivo OFX (Nubank) e a conferência com o que veio
+ * pela Pluggy. O que a Pluggy ainda não trouxe vira transação provisória, que some
+ * quando a transação de verdade chega.
+ */
+function Statements({ profile }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState(null)  // { account_id, bill }
@@ -71,11 +109,6 @@ export default function Validation({ profile }) {
 
   return (
     <>
-      <div>
-        <p className="text-sm text-muted-foreground">Validação</p>
-        <h1 className="display text-3xl">Faturas do cartão</h1>
-      </div>
-
       {canEdit
         ? <Upload cards={data.cards} onImported={(s) => { setSelected({ account_id: s.account_id, bill: s.bill }); refresh() }} />
         : <p className="text-sm text-muted-foreground">A demonstração é somente leitura: não dá para importar faturas.</p>}

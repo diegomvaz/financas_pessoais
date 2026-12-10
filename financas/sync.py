@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 import requests
 from dotenv import load_dotenv
 
-from . import db, reports, rules, statements, transfers
+from . import db, ledger, reports, rules, statements, transfers
 from .pluggy import PluggyClient
 from .profiles import Profile, enabled_profiles
 
@@ -119,9 +119,11 @@ def today_brasilia() -> str:
 
 
 def save_snapshot(conn: sqlite3.Connection, profile_id: str) -> None:
-    """Foto do patrimônio de hoje, com o que acabou de chegar (a última do dia vale)."""
+    """Foto do patrimônio de hoje, com o que acabou de chegar (a última do dia vale), e o
+    saldo de cada conta e investimento, para o extrato diário (ledger.py)."""
     with db.transaction(conn, immediate=True):
         db.save_snapshot(conn, profile_id, today_brasilia(), reports.net_worth(conn, profile_id))
+        ledger.save_balances(conn, profile_id)
 
 
 def profile_item_ids(conn: sqlite3.Connection, profile: Profile) -> list[str]:

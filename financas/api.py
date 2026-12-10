@@ -18,7 +18,7 @@ import requests
 from dotenv import load_dotenv
 from flask import Flask, abort, g, jsonify, request
 
-from . import db, profiles, reports, rules, statements, sync, transfers
+from . import db, ledger, profiles, reports, rules, statements, sync, transfers
 
 load_dotenv()
 
@@ -32,6 +32,7 @@ sync.ensure_env_items(_conn)
 for _p in profiles.enabled_profiles():  # dados derivados (ex.: logo após migrar o banco)
     with db.transaction(_conn, immediate=True):
         statements.reconcile(_conn, _p.id)
+        ledger.save_balances(_conn, _p.id)  # o saldo que já está aqui entra no histórico
     transfers.match_transfers(_conn, _p.id)
     rules.apply_rules(_conn, _p.id)
 _conn.close()
@@ -418,6 +419,21 @@ def delete_statement(account_id, bill):
     if not statements.delete_statement(get_db(), g.profile.id, account_id, _bill_param(bill)):
         raise ApiError("fatura não encontrada", 404)
     return {"ok": True}
+
+
+
+@app.get("/api/ledger")
+@with_profile
+def daily_ledger():
+    """Extrato diário de um mês (`month=AAAA-MM`, padrão: o atual): saldos esperados e
+    informados das contas, investimentos, para onde o dinheiro foi e alertas."""
+    month = request.args.get("month") or date.today().strftime("%Y-%m")
+    if not MONTH_RE.match(month):
+        raise ApiError("Mês inválido (use AAAA-MM)")
+    try:
+        return ledger.daily_ledger(get_db(), g.profile.id, month)
+    except ValueError as e:
+        raise ApiError(str(e)) from e
 
 
 if __name__ == "__main__":

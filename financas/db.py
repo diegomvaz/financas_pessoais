@@ -13,7 +13,7 @@ DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "financas.db
 def db_path() -> Path:
     return Path(os.getenv("DB_PATH") or DEFAULT_DB_PATH)
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS items (
@@ -138,6 +138,22 @@ SCHEMA = [
         PRIMARY KEY (account_id, bill, key),
         FOREIGN KEY (account_id, bill) REFERENCES statements(account_id, bill) ON DELETE CASCADE
     )""",
+    # Saldo de cada conta (e cartão) e de cada investimento, como a Pluggy informou, por dia
+    # (ledger.py). A Pluggy só dá o saldo de agora: este é o histórico que permite conferir,
+    # dia a dia, o saldo informado com o esperado pelas transações. Não volta se o banco
+    # for apagado. O dia é o da última atualização da conexão na Pluggy (Brasília); a
+    # última do dia vale.
+    """CREATE TABLE IF NOT EXISTS balances (
+        profile         TEXT NOT NULL,
+        kind            TEXT NOT NULL,              -- 'account' ou 'investment'
+        ref_id          TEXT NOT NULL,              -- id da conta ou do investimento na Pluggy
+        day             TEXT NOT NULL,              -- AAAA-MM-DD (Brasília)
+        balance         REAL NOT NULL,
+        observed_at     TEXT,                       -- quando a Pluggy atualizou a conexão
+        taken_at        TEXT NOT NULL,              -- quando foi gravado aqui
+        PRIMARY KEY (kind, ref_id, day)
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_balances_profile ON balances(profile, day)",
     "CREATE INDEX IF NOT EXISTS idx_items_profile ON items(profile)",
     "CREATE INDEX IF NOT EXISTS idx_accounts_item ON accounts(item_id)",
     "CREATE INDEX IF NOT EXISTS idx_tx_account_date ON transactions(account_id, date)",
@@ -189,7 +205,7 @@ def migrate(conn: sqlite3.Connection) -> None:
             _add_column(conn, "transactions", "user_category", "TEXT")   # 4: rules.py
             added_card = _add_column(conn, "transactions", "card_number", "TEXT")  # 5
             for stmt in SCHEMA:  # cria o que faltar (CREATE ... IF NOT EXISTS; 6: investments; 8: snapshots;
-                               # 10: investment_transactions)
+                               # 10: investment_transactions; 11: statements; 12: balances)
                 conn.execute(stmt)
             _add_column(conn, "category_rules", "kind", "TEXT NOT NULL DEFAULT 'description'")  # 5
             if added_card:
@@ -201,6 +217,8 @@ def migrate(conn: sqlite3.Connection) -> None:
                          CASE WHEN amount < 0 THEN -abs(json_extract(raw, '$.amountInAccountCurrency'))
                               ELSE abs(json_extract(raw, '$.amountInAccountCurrency')) END
                        WHERE json_extract(raw, '$.amountInAccountCurrency') IS NOT NULL""")
+            if version < 12:
+                backfill_investment_balances(conn)  # 12: saldos dos investimentos já nos snapshots
             if version < 9:
                 fix_installment_dates(conn)  # 9: parcelas do Itaú com a data da compra
             if version < 7:
@@ -219,6 +237,39 @@ def migrate(conn: sqlite3.Connection) -> None:
             for stmt in SCHEMA:
                 conn.execute(stmt)
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+
+
+def backfill_investment_balances(conn: sqlite3.Connection) -> int:
+    """Preenche `balances` com o saldo de cada investimento guardado na composição dos
+    snapshots (gravados antes da tabela existir), no dia de cada snapshot. Não troca
+    saldos já gravados. As contas ficam de fora: o snapshot só tem o total delas.
+
+    A linha da composição junta os investimentos de mesmo nome na mesma conexão (chave
+    "item|nome|tipo|subtipo"; o subtipo pode ter mudado na Pluggy). Ela vai para o único
+    deles ainda ativo, se os já resgatados não tinham movimento desde o dia do snapshot
+    (senão o saldo dela podia incluir um deles)."""
+    groups = {}
+    for r in conn.execute(
+        """SELECT v.id, v.item_id, v.name, v.type, v.status,
+                  (SELECT MAX(substr(date, 1, 10)) FROM investment_transactions WHERE investment_id = v.id) AS last_move
+           FROM investments v"""):
+        groups.setdefault((r["item_id"], r["name"] or "", r["type"] or ""), []).append(r)
+    rows = []
+    for s in conn.execute("SELECT profile, day, items, taken_at FROM snapshots"):
+        for it in json.loads(s["items"]):
+            if it.get("kind") != "investment" or not it.get("key"):
+                continue
+            item_id, rest = it["key"].split("|", 1)
+            name, kind, _ = rest.rsplit("|", 2)
+            group = groups.get((item_id, name, kind), [])
+            active = [r for r in group if r["status"] != "TOTAL_WITHDRAWAL"]
+            closed_before = all((r["last_move"] or "") < s["day"] for r in group if r not in active)
+            if len(active) == 1 and closed_before:
+                rows.append((s["profile"], active[0]["id"], s["day"], round(it["balance"], 2), s["taken_at"], s["taken_at"]))
+    conn.executemany(
+        """INSERT OR IGNORE INTO balances (profile, kind, ref_id, day, balance, observed_at, taken_at)
+           VALUES (?, 'investment', ?, ?, ?, ?, ?)""", rows)
+    return len(rows)
 
 
 # --- gravação de dados da Pluggy -------------------------------------------------

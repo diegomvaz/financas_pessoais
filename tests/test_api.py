@@ -715,3 +715,18 @@ def test_statement_validation(client):
     assert delete(client, f"/api/statements/card-{DEMO_ITEM}/2026-12", "demo").status_code == 403
     assert get(client, "/api/statements", "demo").json == {
         "cards": [{"id": f"card-{DEMO_ITEM}", "name": "Cartão", "connector_name": "Pluggy Bank"}], "statements": []}
+
+
+# --- validação: extrato diário ------------------------------------------------------
+
+def test_ledger(client):
+    r = get(client, "/api/ledger?month=2026-11", "demo")  # leitura: vale na demo
+    assert r.status_code == 200
+    data = r.json
+    assert data["month"] == "2026-11" and data["start"] == "2026-11-01"
+    assert [a["name"] for a in data["accounts"]] == ["Conta"]
+    assert data["recording_since"]  # o sync gravou os saldos
+    assert any(d["day"] == "2026-11-10" for d in data["days"])
+    assert get(client, "/api/ledger?month=2026-13", "pessoal").status_code == 400
+    assert get(client, "/api/ledger?month=2999-01", "pessoal").status_code == 400
+    assert client.get("/api/ledger").status_code == 404

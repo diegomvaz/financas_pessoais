@@ -86,17 +86,19 @@ items 1───n accounts 1───n transactions
 | `investment_transactions` | movimentações de cada investimento (`GET /investments/{id}/transactions`): tipo (`BUY`, `SELL`, `INTEREST`...), data, quantidade, preço, valor bruto e líquido e o `raw`. Trocadas por investimento a cada sync; as de investimentos já resgatados (`TOTAL_WITHDRAWAL`) que já estão gravadas não são consultadas de novo |
 | `statements` | faturas de cartão importadas de arquivo (OFX), uma por cartão e mês de vencimento (`bill`, o `billForecastDate` da Pluggy): nome do arquivo, conta do arquivo e período |
 | `statement_lines` | os lançamentos de cada fatura importada: data, valor (negativo = gasto), descrição, parcela e os campos do arquivo. Ver [Validação](#validação-faturas-em-ofx) |
+| `balances` | saldo de cada conta (`kind = 'account'`) e de cada investimento (`'investment'`) por dia, como a Pluggy informou: o dia é o da última atualização do item (Brasília), gravado a cada sync (o último do dia vale). Também não volta se o banco for apagado. Ver [Extrato diário](#validação-extrato-diário) |
 | `snapshots` | foto do patrimônio de cada perfil por dia (data de Brasília): investimentos, contas, total e a composição em JSON. Gravada ao fim de cada sync de item (a última do dia vale). A Pluggy só dá o saldo de agora, então este é o único histórico: **não volta** se o banco for apagado |
 
 - Cada item pertence a um só perfil. Um Item ID que já está em outro perfil é recusado (409).
 - As exclusões são em cascata: remover um item apaga suas contas e transações.
-- A versão do schema fica em `PRAGMA user_version` (atual: 11). As migrações
-  2 → 3 → … → 11 só adicionam o que falta: as colunas `transfer_pair`, `user_category`
+- A versão do schema fica em `PRAGMA user_version` (atual: 12). As migrações
+  2 → 3 → … → 12 só adicionam o que falta: as colunas `transfer_pair`, `user_category`
   e `card_number` (final do cartão, preenchido a partir do `raw` na migração), a
   tabela `category_rules`, a coluna `category_rules.kind` e as tabelas `investments`, `extraordinary`, `snapshots` e `investment_transactions` (a 7 também
   converte a antiga categoria Extraordinário em marcação; a 9 recalcula a data das
   parcelas, ver Sincronização; a 11 cria `statements` e `statement_lines` e grava em reais
-  as compras em moeda estrangeira). Bancos mais antigos são recriados, porque
+  as compras em moeda estrangeira; a 12 cria `balances` e a preenche com o saldo de cada investimento
+  que já estava nos snapshots, `db.backfill_investment_balances`). Bancos mais antigos são recriados, porque
   os dados são só um cache da Pluggy e voltam no próximo sync.
 
 ## Sincronização
@@ -346,6 +348,47 @@ Validação (`Validation.jsx`) importa esses arquivos (`financas/statements.py`)
   gastos menos estornos e créditos, sem o pagamento da fatura anterior. Na tela, as linhas
   (`StatementRows.jsx`) têm a busca, a ordenação e os filtros de data, descrição (as duas)
   e valor da tabela de transações, e o cabeçalho fixo.
+
+## Validação (extrato diário)
+
+A outra seção da Validação (`DailyLedger.jsx`, `financas/ledger.py`, `GET /api/ledger?month=AAAA-MM`,
+padrão o mês atual; mês futuro ou inválido dá 400) confere se os dados da Pluggy fecham
+dia a dia: saldos, transações e investimentos.
+
+- **Saldos gravados** (`save_balances`): a Pluggy só dá o saldo de agora, sem saldo por
+  transação. A cada sync (junto do snapshot) e ao subir a api, o saldo de cada conta e de
+  cada investimento (menos os resgatados com saldo zero) vai para `balances`, no dia da
+  última atualização do item. É a partir daí que dá para conferir; antes, o saldo de cada
+  dia é reconstruído pelas transações e aparece como estimado.
+- **Saldo esperado** (`_account_days`): parte do saldo gravado mais recente (âncora)
+  menos o que as transações já somavam naquele momento; o saldo no fim de cada dia é essa
+  base mais as transações até o dia. Para comparar com um saldo gravado, contam as
+  transações que a Pluggy já tinha criado (`createdAt`) quando o saldo foi lido, e não a
+  data delas, até o próximo dia útil: o banco data o que é do fim de semana no próximo
+  dia útil, mas o saldo de domingo já o inclui (`ahead`); um débito agendado para depois,
+  mesmo já criado, ainda não está no saldo (`_balance_day_limit`; feriados não contam). A diferença que sobra é erro: falta ou sobra transação.
+- **Saldo calculado dos investimentos** (`_investment_day`): a gravação anterior mais o
+  efeito das aplicações e resgates desde então (antes da primeira gravação, ela menos os
+  movimentos até lá, estimado). No dia com saldo gravado, informado − calculado é o
+  rendimento do período; `unexplained` (e o alerta `yield`) quando ele é negativo num CDB
+  ou passa de 5% do saldo anterior.
+- **Investimento ↔ conta** (`match_investments`): cada aplicação e resgate (as mesmas
+  regras de `reports.investment_movements`) procura a transação na conta do mesmo banco,
+  nesta ordem: vários movimentos do dia contra uma transação de mesmo valor; uma
+  transação de mesmo valor em até 3 dias; duas transações que somam o valor (o resgate e
+  o imposto) em até 5 dias; a soma do dia no mesmo sentido; o valor mais próximo (até 3%
+  ou R$ 1) de categoria de investimento em até 5 dias, do melhor para o pior par; e,
+  por fim, movimentos opostos no mesmo dia que se anulam (reaplicação, sem passar pela
+  conta).
+- **Alertas**: `balance` (o saldo informado não bate) e `investment_without_account`
+  (movimento sem transação) são erros; os demais são para conferir: diferença de valor
+  entre movimento e transação (`investment_amount_diff`), transação de investimento sem
+  movimento (`account_without_investment`), transferência entre contas suas sem a outra
+  ponta (`own_transfer`), pagamento de fatura sem o lado do cartão e o contrário
+  (`bill_without_card`, `card_without_account`) e rendimento implícito do investimento
+  acima de 5% entre duas gravações ou negativo (`yield`).
+- **Para onde o dinheiro foi**: os fluxos do dia entre contas, cartões e investimentos
+  (`transfer`, `card`, `investment`, `reinvest`), além das receitas e despesas.
 
 ## Frontend
 
