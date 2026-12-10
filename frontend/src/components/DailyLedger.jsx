@@ -112,13 +112,6 @@ export default function DailyLedger() {
           onClick={() => setMonth(addMonth(month, 1))}><ChevronRight /></Button>
       </div>
 
-      <p className="text-sm text-muted-foreground">
-        {data.recording_since
-          ? <>Os saldos informados pela Pluggy são gravados desde {dateShort(data.recording_since)}, a cada sincronização.
-              Antes disso, o saldo de cada dia é reconstruído pelas transações (estimado) e não dá para conferir.</>
-          : 'Ainda não há saldos gravados: o saldo de cada dia é reconstruído pelas transações e não dá para conferir.'}
-      </p>
-
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat icon={Landmark} label="Saldo em contas" value={money(closing)}
           note={<>no início do mês {money(opening)}</>} />
