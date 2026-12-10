@@ -164,10 +164,6 @@ function Alerts({ alerts, onOpenDay }) {
     <Card>
       <CardHeader>
         <CardTitle>Alertas</CardTitle>
-        <CardDescription>
-          O que não bate entre saldos, transações e investimentos. Erro: falta algo ou o saldo não fecha. Para conferir:
-          diferenças que podem ter explicação (custos, contas ou investimentos não conectados).
-        </CardDescription>
       </CardHeader>
       <CardContent>
         {alerts.length ? (
@@ -234,7 +230,7 @@ function MonthTable({ title, description, rows, columns, name }) {
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
+        {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
       <CardContent>
         {wide ? (
@@ -281,9 +277,7 @@ function Accounts({ accounts, end }) {
     { label: 'Diferença', render: (a) => <Diff diff={a.reported_diff} reference={a.reference} /> },
   ]
   return (
-    <MonthTable title="Contas no mês" name="Conta" rows={accounts} columns={columns}
-      description={<>Calculado: o saldo pelas transações. Informado: o último saldo que a Pluggy deu no mês; a
-        diferença compara esse saldo com as transações que ela já tinha naquele momento.</>} />
+    <MonthTable title="Contas no mês" name="Conta" rows={accounts} columns={columns} />
   )
 }
 
@@ -297,10 +291,7 @@ function Investments({ investments, end }) {
     { label: 'Diferença', render: (i) => <Diff diff={i.reported_diff} income unexplained={i.unexplained} reference={i.reference} /> },
   ]
   return (
-    <MonthTable title="Investimentos no mês" name="Investimento" rows={investments} columns={columns}
-      description={<>Calculado: o saldo da gravação anterior mais as aplicações e menos os resgates. A diferença
-        para o informado é o rendimento no período; fica em vermelho quando foge do esperado (pode faltar um
-        movimento). Antes da primeira gravação, o saldo é estimado e sem rendimento.</>} />
+    <MonthTable title="Investimentos no mês" name="Investimento" rows={investments} columns={columns} />
   )
 }
 
@@ -326,8 +317,9 @@ function BalanceCheck({ c, income = false }) {
 }
 
 function Day({ d, alerts, open, onToggle }) {
-  const inflow = d.accounts.reduce((s, a) => s + (a.inflow ?? 0), 0)
-  const outflow = d.accounts.reduce((s, a) => s + (a.outflow ?? 0), 0)
+  // Movimentações do dia: as transações das contas e os movimentos dos investimentos
+  const count = d.accounts.reduce((s, a) => s + a.transactions.length, 0)
+    + d.investments.reduce((s, i) => s + i.movements.length, 0)
   const dayAlerts = d.alerts.map((i) => alerts[i])
   const errors = dayAlerts.filter((a) => a.severity === 'error').length
   const moves = d.flows.filter((f) => FLOW_LABELS[f.kind])
@@ -339,16 +331,19 @@ function Day({ d, alerts, open, onToggle }) {
         className="-mx-2 flex w-[calc(100%+1rem)] flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-2 py-2.5 text-left hover:bg-muted/60">
         <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !open && '-rotate-90')} />
         <span className="font-medium capitalize">{dateWithWeekday(d.day)}</span>
-        {dayAlerts.length > 0 && (
-          <Badge variant={errors ? 'destructive' : 'outline'} className="font-normal">
-            {dayAlerts.length} {dayAlerts.length === 1 ? 'alerta' : 'alertas'}
-          </Badge>
-        )}
-        {!dayAlerts.length && diverges && <Badge variant="outline" className="font-normal">diferença</Badge>}
-        <span className="tabular ml-auto text-sm">
-          {inflow > 0 && <span className="text-positive">+ {money(inflow)}</span>}
-          {inflow > 0 && outflow > 0 && <span className="text-muted-foreground"> · </span>}
-          {outflow > 0 && <span>− {money(outflow)}</span>}
+        <span className="ml-auto flex items-center gap-3 text-sm">
+          {count > 0 && (
+            <span className="text-muted-foreground">{count} {count === 1 ? 'movimentação' : 'movimentações'}</span>
+          )}
+          {dayAlerts.length > 0 ? (
+            <Badge variant={errors ? 'destructive' : 'outline'} className="font-normal">
+              {dayAlerts.length} {dayAlerts.length === 1 ? 'alerta' : 'alertas'}
+            </Badge>
+          ) : diverges ? (
+            <Badge variant="outline" className="font-normal">diferença</Badge>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-positive"><Check className="size-3.5" /> ok</span>
+          )}
         </span>
       </button>
       {open && (
