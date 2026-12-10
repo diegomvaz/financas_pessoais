@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Menu, Wallet } from 'lucide-react'
 import { api, setProfile } from './api'
+import { useMediaQuery } from './media'
+import { useSwipe } from './swipe'
 import Dashboard from './pages/Dashboard'
 import Period from './pages/Period'
 import Settings from './pages/Settings'
@@ -27,6 +29,18 @@ export default function App() {
   const [profile, setActive] = useState(null)
   const [page, setPage] = useState('dashboard')
   const [error, setError] = useState('')
+  // Celular: arrastar para os lados troca de aba (a seguinte entra pela direita)
+  const mobile = useMediaQuery('(max-width: 767px)')
+  const mainRef = useRef(null)
+  const [direction, setDirection] = useState(null)
+  const step = (n) => {
+    const i = PAGES.findIndex((p) => p.id === page) + n
+    if (i < 0 || i >= PAGES.length) return
+    setDirection(n > 0 ? 'next' : 'previous')
+    setPage(PAGES[i].id)
+    window.scrollTo({ top: 0 })
+  }
+  useSwipe(mainRef, { onNext: () => step(1), onPrevious: () => step(-1), enabled: mobile && !!profile, target: profile?.id })
 
   useEffect(() => {
     api.get('/api/config')
@@ -102,7 +116,7 @@ export default function App() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
                 {PAGES.map((p) => (
-                  <DropdownMenuItem key={p.id} onSelect={() => setPage(p.id)}>
+                  <DropdownMenuItem key={p.id} onSelect={() => { setDirection(null); setPage(p.id) }}>
                     {p.label}
                     {page === p.id && <Check className="ml-auto" />}
                   </DropdownMenuItem>
@@ -134,12 +148,16 @@ export default function App() {
       )}
 
       {/* key: remonta as páginas ao trocar de perfil, recarregando os dados */}
-      <main key={profile.id} className={cn('mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8')}>
+      <main key={profile.id} ref={mainRef} className="mx-auto max-w-6xl overflow-x-clip px-4 py-6 sm:px-6 sm:py-8">
+        {/* key: a animação de entrada roda a cada troca de aba */}
+        <div key={page} className={cn('space-y-6', direction && 'animate-in fade-in duration-200',
+          direction === 'next' && 'slide-in-from-right-8', direction === 'previous' && 'slide-in-from-left-8')}>
         {page === 'dashboard' && <Dashboard profile={profile} goToSettings={() => setPage('settings')} />}
         {page === 'period' && <Period profile={profile} />}
         {page === 'wealth' && <Wealth profile={profile} />}
         {page === 'validation' && <Validation profile={profile} />}
         {page === 'settings' && <Settings profile={profile} />}
+        </div>
       </main>
     </div>
   )

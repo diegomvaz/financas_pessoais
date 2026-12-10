@@ -4,6 +4,10 @@ O app junta as contas de todos os seus bancos num painel só. Ele não acessa se
 bancos diretamente: quem faz a conexão via Open Finance é a **Pluggy**, e o app lê
 os dados da sua conta Pluggy.
 
+No celular, as telas ficam no menu do canto; também dá para trocar de tela arrastando
+para os lados: para a esquerda vai à seguinte (Mensal → Acumulado → Patrimônio →
+Validação → Conexões) e para a direita, à anterior.
+
 ## Configurando sua conta (desenvolvimento)
 
 1. Crie uma conta gratuita no [Meu Pluggy](https://meu.pluggy.ai) e conecte seus bancos.

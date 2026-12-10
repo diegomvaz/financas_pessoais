@@ -419,6 +419,13 @@ dos componentes ficam presas a um atributo `data-theme=dark` que o app nunca apl
   de âncora. E, ao trocar a ordem, eles mantêm a altura que tinham até a lista mudar (no
   celular, a lista corrida é mais curta que a agrupada por dia e, no fim da página, o
   navegador subiria a tela).
+- **Trocar de aba arrastando** (`swipe.js`, no celular): arrastar o conteúdo para a
+  esquerda vai para a aba seguinte e para a direita, para a anterior, na ordem do menu, com
+  a página voltando ao topo e uma entrada curta deslizando. Conta só um arraste rápido
+  (até 800 ms), de pelo menos 70 px e duas vezes mais horizontal que vertical. Não conta
+  o que começa num campo, num controle, em algo que rola para o lado, a 24 px da borda
+  (o gesto de voltar do sistema) ou com texto selecionado. Os ouvintes ficam no `<main>`
+  pelo DOM, então os toques em diálogos e menus (portais) não trocam de aba.
 - **Detalhes da transação** (`TransactionDetail.jsx`): clicar numa linha (ou na
   descrição, pelo teclado) abre um modal que busca `GET /api/transactions/<id>`. O
   botão voltar do celular fecha o modal em vez de sair do app (`back.js`): pelo
