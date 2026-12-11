@@ -365,6 +365,7 @@ def test_extraordinary_leaves_monthly_view_and_goes_to_wealth(client):
         d = get(client, "/api/dashboard?month=2026-11", "pessoal").json
         assert d["summary"]["expenses"] == 180.0 and d["summary"]["extraordinary"] == 300.0
         assert d["series"][-1]["expenses"] == 180.0 and d["with_extraordinary"] is False
+        assert d["series"][-1]["expenses_extra"] == 0
         # despesas do mês por categoria, com as mesmas regras (sem a extraordinária de 300)
         assert d["series"][-1]["categories"] == {"Groceries": 150.0, "Video streaming": 30.0}
         assert d["series"][0]["categories"] == {}
@@ -373,8 +374,12 @@ def test_extraordinary_leaves_monthly_view_and_goes_to_wealth(client):
         assert d["with_extraordinary"] is True
         assert d["summary"]["expenses"] == 480.0 and d["summary"]["extraordinary"] == 300.0
         assert d["series"][-1]["expenses"] == 480.0
+        # a parte extraordinária, para o gráfico empilhar (sem o interruptor, zero)
+        assert d["series"][-1]["expenses_extra"] == 300.0
+        assert d["series"][0]["expenses_extra"] == 0
         assert d["series"][-1]["categories"] == {"Groceries": 450.0, "Video streaming": 30.0}
         assert {c["category"]: c["total"] for c in d["summary"]["categories"]}["Groceries"] == 450.0
+        assert {c["category"]: c["extra"] for c in d["summary"]["categories"]} == {"Groceries": 300.0, "Video streaming": 0}
         by_id = {t["id"]: t for t in get(client, "/api/transactions?month=2026-11", "pessoal").json["transactions"]}
         assert by_id[tx_id]["kind"] == "extraordinary" and by_id[tx_id]["extraordinary"] is True
         assert by_id[tx_id]["category"] == "Groceries"  # a categoria continua
@@ -490,7 +495,9 @@ def test_period_can_count_extraordinary(client):
         assert with_extra["with_extraordinary"] is True
         # conta de novo como despesa, na categoria dela, e o saldo continua à parte
         assert with_extra["summary"]["expenses"] == before["expenses"]
-        assert with_extra["summary"]["categories"] == before["categories"]
+        no_extra = lambda cs: [{k: v for k, v in c.items() if k != "extra"} for c in cs]  # noqa: E731
+        assert no_extra(with_extra["summary"]["categories"]) == no_extra(before["categories"])
+        assert sum(c["extra"] for c in with_extra["summary"]["categories"]) == 300.0
         assert with_extra["summary"]["extraordinary"] == 300.0
         assert with_extra["series"][-1]["expenses"] == before["expenses"]
     finally:

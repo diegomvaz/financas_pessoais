@@ -1,4 +1,5 @@
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { useMemo } from 'react'
+import { Bar, CartesianGrid, Cell, ComposedChart, LabelList, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { axisMoney, money, monthShort, monthTitle } from '../format'
 import { useMediaQuery } from '../media'
@@ -29,8 +30,23 @@ function BarLabel({ x, y, width, height, value, index, labeled, format, fill }) 
   )
 }
 
+// Com as extraordinárias incluídas, as colunas das despesas empilham a parte normal (na
+// cor de sempre) e a extraordinária (--extra-segment), com o total no rótulo, que vai numa
+// linha invisível, no topo da pilha. O resultado não é segmentado (sem `extra`).
+const round2 = (v) => Math.round(v * 100) / 100
+
+export function ExtraLegend({ normal }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1.5"><span className="size-2.5" style={{ background: normal }} /> Normais</span>
+      <span className="inline-flex items-center gap-1.5"><span className="size-2.5 bg-(--extra-segment)" /> Extraordinárias</span>
+    </div>
+  )
+}
+
 /**
- * `series`: [{ month, value }], e no resultado também `income` e `expenses` (vão na dica).
+ * `series`: [{ month, value, extra? }], e no resultado também `income` e `expenses` (vão
+ * na dica). `extra`: a parte extraordinária do valor (já somada nele), empilhada.
  * `kind`: 'expenses' ou 'result'. `label`: o nome da série. `average`: a média de 12
  * meses (null = sem dados). `incomeLabel`: o nome das receitas na dica do resultado.
  */
@@ -44,10 +60,15 @@ export default function MonthlyChart({ series, selected, kind = 'expenses', labe
   const last = series.length - 1
   const step = Math.ceil(series.length / (wide ? 6 : 4))
   const labeled = (index) => (last - index) % step === 0
+  const stacked = series.some((s) => s.extra)
+  const data = useMemo(() => series.map((s) => ({ ...s, base: stacked ? round2(s.value - (s.extra ?? 0)) : s.value })),
+    [series, stacked])
 
   return (
-    <ChartContainer config={config} className="aspect-auto h-full min-h-64 w-full">
-      <BarChart data={series} margin={{ top: 20, right: 0, left: 0, bottom: 0 }} accessibilityLayer>
+    <div className="flex h-full flex-col gap-2">
+    {stacked && <ExtraLegend normal={result ? 'var(--positive)' : 'var(--expense)'} />}
+    <ChartContainer config={config} className="aspect-auto min-h-64 w-full flex-1">
+      <ComposedChart data={data} margin={{ top: 20, right: 0, left: 0, bottom: 0 }} stackOffset="sign" accessibilityLayer>
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey="month"
@@ -71,14 +92,21 @@ export default function MonthlyChart({ series, selected, kind = 'expenses', labe
               // largura fixa: sem ela, a caixa soma as linhas de baixo à de cima e fica larga demais
               className={result ? 'w-68' : 'w-56'}
               labelFormatter={(_, payload) => monthTitle(payload[0].payload.month)}
-              formatter={(value, name, item) => (
+              formatter={(_, name, item) => (
                 <>
-                  <span className="size-2.5 shrink-0 " style={{ background: colorOf(value) }} />
+                  <span className="size-2.5 shrink-0 " style={{ background: colorOf(item.payload.value) }} />
                   <span className="flex flex-1 justify-between gap-3">
                     <span className="text-muted-foreground">{label}</span>
-                    <span className="tabular font-medium text-foreground">{result ? signed(value) : money(value)}</span>
+                    <span className="tabular font-medium text-foreground">{result ? signed(item.payload.value) : money(item.payload.value)}</span>
                   </span>
                   <span className="mt-1 w-full space-y-0.5 border-t pt-1">
+                    {/* empilhado: quanto é normal e quanto é extraordinário */}
+                    {stacked && [['Normais', item.payload.base], ['Extraordinárias', item.payload.extra ?? 0]].map(([l, v]) => (
+                      <span key={l} className="flex justify-between gap-3">
+                        <span className="text-muted-foreground">{l}</span>
+                        <span className="tabular font-medium text-foreground">{result ? signed(v) : money(v)}</span>
+                      </span>
+                    ))}
                     {/* no resultado, as receitas e despesas de onde ele sai */}
                     {result && [[incomeLabel, item.payload.income], ['Despesas', item.payload.expenses]].map(([l, v]) => (
                       <span key={l} className="flex justify-between gap-3">
@@ -98,16 +126,29 @@ export default function MonthlyChart({ series, selected, kind = 'expenses', labe
             />
           }
         />
-        <Bar dataKey="value" fill="var(--color-value)" radius={0} maxBarSize={36} isAnimationActive={false}>
-          {result && series.map((s) => <Cell key={s.month} fill={resultColor(s.value)} />)}
-          <LabelList dataKey="value" content={(p) => (
-            <BarLabel {...p} labeled={labeled} format={format} fill={result ? resultColor(p.value) : 'var(--muted-foreground)'} />)} />
+        <Bar dataKey="base" stackId="v" fill="var(--color-value)" radius={0} maxBarSize={36} isAnimationActive={false}>
+          {result && data.map((s) => <Cell key={s.month} fill={resultColor(s.base)} />)}
+          {!stacked && <LabelList dataKey="value" content={(p) => (
+            <BarLabel {...p} labeled={labeled} format={format} fill={result ? resultColor(p.value) : 'var(--muted-foreground)'} />)} />}
         </Bar>
+        {stacked && (
+          <Bar dataKey="extra" stackId="v" fill="var(--extra-segment)"
+            radius={0} maxBarSize={36} isAnimationActive={false} tooltipType="none" />
+        )}
+        {stacked && (
+          <Line dataKey="value" stroke="none" dot={false} activeDot={false} isAnimationActive={false} tooltipType="none">
+            <LabelList dataKey="value" content={({ x, y, value, index }) => labeled(index) && value != null && (
+              <text {...LABEL} x={x} y={value < 0 ? y + 14 : y - 5} textAnchor="middle"
+                fill={result ? resultColor(value) : 'var(--muted-foreground)'}>{format(value)}</text>
+            )} />
+          </Line>
+        )}
         {average != null && (
           <ReferenceLine y={average} stroke="var(--muted-foreground)" strokeDasharray="4 4" ifOverflow="extendDomain"
             label={{ ...LABEL, value: `média ${format(average)}`, position: 'insideTopLeft', fill: 'var(--muted-foreground)' }} />
         )}
-      </BarChart>
+      </ComposedChart>
     </ChartContainer>
+    </div>
   )
 }

@@ -158,7 +158,9 @@ def period_summary(conn: sqlite3.Connection, profile: str, start: str, end: str,
     ).fetchone()
     categories = conn.execute(
         f"""SELECT COALESCE({CATEGORY_SQL}, 'Sem categoria') AS category,
-                   SUM({EXPENSE_SQL}) AS total, COUNT(*) AS count
+                   SUM({EXPENSE_SQL}) AS total, COUNT(*) AS count,
+                   -- a parte extraordinária do total (só com with_extraordinary), para empilhar
+                   COALESCE(SUM(CASE WHEN {_IS_EXTRAORDINARY} THEN {EXPENSE_SQL} END), 0) AS extra
             {_USER_TX} AND {period} AND {EXPENSE_SQL} IS NOT NULL AND {included}
             GROUP BY 1 HAVING total > 0 ORDER BY total DESC""",
         params,
@@ -168,7 +170,7 @@ def period_summary(conn: sqlite3.Connection, profile: str, start: str, end: str,
         "expenses": round(totals["expenses"], 2),
         "invested": round(totals["invested"], 2),
         "extraordinary": round(totals["extraordinary"], 2),
-        "categories": [{**dict(r), "total": round(r["total"], 2)} for r in categories],
+        "categories": [{**dict(r), "total": round(r["total"], 2), "extra": round(r["extra"], 2)} for r in categories],
     }
 
 
@@ -217,12 +219,16 @@ def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: i
     anteriores; sem histórico para trás, ela começa no primeiro mês com dados e
     avança até completar 12. Nunca passa do mês atual (meses futuros só têm
     parcelas), então com menos de 12 meses de dados a média é sobre os que existem.
+
+    `expenses_extra`: a parte extraordinária das despesas (já incluída nelas; zero sem
+    `with_extraordinary`), para o gráfico empilhar normais e extraordinárias.
     """
     keys = [_add_months(until, -i) for i in range(months - 1, -1, -1)]
     rows = conn.execute(
         f"""SELECT substr(t.date, 1, 7) AS month,
                    COALESCE(SUM({INCOME_SQL}), 0) AS income,
-                   COALESCE(SUM({EXPENSE_SQL}), 0) AS expenses
+                   COALESCE(SUM({EXPENSE_SQL}), 0) AS expenses,
+                   COALESCE(SUM(CASE WHEN {_IS_EXTRAORDINARY} THEN {EXPENSE_SQL} END), 0) AS expenses_extra
             {_USER_TX} AND {_totals_filter(with_extraordinary)}
             GROUP BY 1""",
         (profile,),
@@ -257,6 +263,7 @@ def monthly_series(conn: sqlite3.Connection, profile: str, until: str, months: i
          "income": round(income(k), 2),
          "income_avg": round(income_avg(k), 2),
          "expenses": round(by_month[k]["expenses"], 2) if k in by_month else 0,
+         "expenses_extra": round(by_month[k]["expenses_extra"], 2) if k in by_month else 0,
          "categories": by_category.get(k, {})}
         for k in keys
     ]

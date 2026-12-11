@@ -314,7 +314,8 @@ const ChartCard = memo(function ChartCard({ series: all, selected, incomeMode, c
   const result = !filtered && kind === 'result'
   const full = useMemo(() => {
     if (filtered) return categoryExpenses(all, categories).map((s) => ({ month: s.month, value: s.expenses }))
-    if (kind === 'expenses') return all.map((s) => ({ month: s.month, value: s.expenses }))
+    // extra: a parte extraordinária das despesas (só com o interruptor ligado), empilhada
+    if (kind === 'expenses') return all.map((s) => ({ month: s.month, value: s.expenses, extra: s.expenses_extra }))
     return all.map((s) => {
       const income = avgIncome ? s.income_avg : s.income
       return { month: s.month, value: Math.round((income - s.expenses) * 100) / 100, income, expenses: s.expenses }

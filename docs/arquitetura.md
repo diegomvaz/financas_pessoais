@@ -240,7 +240,11 @@ pendente cancelada) continua no banco local.
   (`{"extraordinary": true}`). Com `GET /api/dashboard?extraordinary=1` (o interruptor
   "Incluir extraordinárias" da visão Mensal), elas contam no resumo, nas categorias e na
   série (`with_extraordinary` em `month_summary` e `monthly_series`, como no Acumulado), e
-  a resposta traz `with_extraordinary`; o painel guarda no cache por mês as duas versões
+  a resposta traz `with_extraordinary`. Cada mês da série traz também a parte
+  extraordinária das despesas (`expenses_extra`, já somada nelas; zero com o interruptor
+  desligado), e os gráficos de Mensal e Acumulado empilham, nas despesas, a parte normal e
+  a extraordinária (`--extra-segment`); o resultado fica numa coluna só. As categorias do resumo
+  trazem `extra` (a parte extraordinária do total), empilhada nas barras de `CategoryBars`. O painel guarda no cache por mês as duas versões
   separadas. Até a versão 6 do schema era uma categoria
   (`Extraordinary`); a migração 7 transformou essas escolhas em marcações, e as
   transações voltaram à categoria automática.

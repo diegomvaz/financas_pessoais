@@ -88,7 +88,9 @@ página **Patrimônio**, somada na sua categoria. Vale para saídas e para entra
 exemplo, o dinheiro de um empréstimo ou a venda de um carro). Para ver o mês com elas,
 ligue **Incluir extraordinárias**, abaixo do mês: as entradas extraordinárias contam como
 receita e as saídas como despesa (nos cards, no gráfico, na média e nas categorias), e
-deixam de ficar esmaecidas na lista. Desligado é o padrão, e a escolha não fica salva.
+deixam de ficar esmaecidas na lista. No gráfico de despesas, cada coluna empilha a parte normal
+(em coral) e a extraordinária (em petróleo); o rótulo é o total e a dica mostra as duas
+partes. O resultado continua numa coluna só. As barras de despesas por categoria também separam as duas partes. Desligado é o padrão, e a escolha não fica salva.
 
 ## Acumulado
 
@@ -107,7 +109,8 @@ A página **Acumulado** soma um período inteiro, com as mesmas regras da visão
 - **Incluir extraordinárias**: desligado (o padrão), as transações marcadas como
   extraordinárias ficam fora, como na visão Mensal. Ligado, as entradas extraordinárias
   contam como receita e as saídas como despesa, cada uma na sua categoria, e deixam de
-  ficar esmaecidas na lista.
+  ficar esmaecidas na lista. No gráfico de despesas, as colunas empilham a parte
+  normal e a extraordinária (em petróleo), como na visão Mensal, e as barras por categoria também.
 
 | Parte | O que mostra |
 |---|---|

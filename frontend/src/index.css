@@ -76,6 +76,10 @@
     --saved: #1f95b0;
     --invested: #1f95b0;
     --extraordinary: #ec7d5f;
+    /* Parte extraordinária empilhada nas despesas de Mensal e Acumulado (interruptor
+       "Incluir extraordinárias"): o petróleo do primário, distinto do coral das despesas
+       (validado). Só nas despesas: perto do verde do resultado, ele se confundiria */
+    --extra-segment: #00738d;
     /* Identidade: cabeçalho grafite e um azul-gelo discreto de destaque (menu ativo, logo e marcadores dos títulos) */
     --brand: oklch(0.78 0.07 220);
     --brand-foreground: oklch(0.2 0.02 250);

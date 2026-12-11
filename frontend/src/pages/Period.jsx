@@ -98,7 +98,9 @@ export default function Period({ profile }) {
       : data.series.map((s) => {
         const result = Math.round((s.income - s.expenses) * 100) / 100
         accumulated += result
+        // extra: a parte extraordinária das despesas (só com o interruptor ligado), empilhada
         return { month: s.month, value: chartKind === 'result' ? result : s.expenses,
+          extra: chartKind === 'result' ? 0 : s.expenses_extra,
           accumulated: Math.round(accumulated * 100) / 100, income: s.income, expenses: s.expenses }
       })
     const average = byCategory
@@ -106,7 +108,7 @@ export default function Period({ profile }) {
     return { series, average }
   }, [data, byCategory, chartKind, n])
   const categoryTotals = useMemo(
-    () => (data ? data.summary.categories.map((c) => ({ ...c, total: per(c.total) })) : []), [data, per])
+    () => (data ? data.summary.categories.map((c) => ({ ...c, total: per(c.total), extra: per(c.extra) })) : []), [data, per])
 
   if (error) return <p className="text-negative">{error}</p>
   if (!data) return <PeriodSkeleton />
