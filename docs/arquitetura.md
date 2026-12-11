@@ -413,6 +413,11 @@ dos componentes ficam presas a um atributo `data-theme=dark` que o app nunca apl
   O título muda na hora e o conteúdo esmaece até os dados chegarem; a atualização
   roda em `startTransition`. O cache é esvaziado ao atualizar os dados ou trocar uma
   categoria. Respostas de um mês que já não é o escolhido são descartadas.
+- **Visão por dia** (`dayView`, só no Mensal; `financas.transactionsView` no navegador):
+  as linhas já filtradas e ordenadas são agrupadas por dia, na ordem da data (do mais
+  antigo, se a ordem é por outra coluna), com o total do que não está esmaecido; os dias
+  abertos ficam num `Set`. Na tabela, a linha do dia ocupa as colunas todas e o cabeçalho
+  (ordem e filtros) continua fixo.
 - **Lista de transações**: monta só o layout da tela atual (tabela a partir de 768 px,
   lista por dia abaixo disso, ou corrida quando ordenada por outra coluna que não a data), e o menu de categoria de cada linha só é criado ao ser
   aberto. Gráfico, categorias e lista são memorizados (`memo`) e só re-renderizam

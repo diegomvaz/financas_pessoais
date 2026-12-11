@@ -217,7 +217,7 @@ export default function Dashboard({ profile, goToSettings }) {
           <CardDescription>{monthTitle(data.month)}</CardDescription>
           <CardAction><Badge variant="secondary" className="tabular">{txs.length}</Badge></CardAction>
         </CardHeader>
-        <CardContent><TransactionList transactions={shownTxs} categories={categories} editable={!profile.readOnly}
+        <CardContent><TransactionList transactions={shownTxs} categories={categories} editable={!profile.readOnly} dayView
           onChanged={refresh} filters={txFilters} onFiltersChange={setTxFilters} /></CardContent>
       </Card>
 

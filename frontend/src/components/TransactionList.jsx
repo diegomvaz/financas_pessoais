@@ -1,12 +1,12 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Search } from 'lucide-react'
+import { ChevronRight, Search } from 'lucide-react'
 import { anchorClass, useSortWithoutJump } from '../sortScroll'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
-import { categoryPt, dateShort, dayHeader, money } from '../format'
+import { categoryPt, dateShort, dateWithWeekday, dayHeader, money } from '../format'
 import { DEFAULT_SORT, isDefault, nextSort, sortRows } from '../sort'
 import { CLEAR, applyFilters, anyActive, isActive, monthOptions, optionsOf } from '../filters'
 import {
@@ -14,6 +14,7 @@ import {
 } from './ColumnFilters'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import CategoryPicker from './CategoryPicker'
 import { MobileFilters, MobileSort, SortHeader } from './TableControls'
 import { useMediaQuery } from '../media'
@@ -104,6 +105,32 @@ function useHideTransfers() {
   return [hide, change]
 }
 
+// Visão da lista no Mensal: 'list' (as transações) ou 'days' (uma linha por dia, com o
+// total, que abre as transações do dia), lembrada no navegador
+const VIEW_KEY = 'financas.transactionsView'
+function useView() {
+  const [view, setView] = useState(() => {
+    try { return localStorage.getItem(VIEW_KEY) === 'days' ? 'days' : 'list' } catch { return 'list' }
+  })
+  const change = (value) => {
+    setView(value)
+    try { localStorage.setItem(VIEW_KEY, value) } catch { /* modo privado: vale só nesta sessão */ }
+  }
+  return [view, change]
+}
+
+// Total do dia: o que entra nos totais do mês (sem o que fica fora deles, se esmaecido)
+function DayTotals({ group }) {
+  return (
+    <span className="tabular shrink-0 text-sm font-medium whitespace-nowrap">
+      {group.inflow > 0 && <span className="text-positive">+ {money(group.inflow)}</span>}
+      {group.inflow > 0 && group.outflow > 0 && <span className="font-normal text-muted-foreground"> · </span>}
+      {group.outflow > 0 && <span>− {money(group.outflow)}</span>}
+      {!group.inflow && !group.outflow && <span className="font-normal text-muted-foreground">—</span>}
+    </span>
+  )
+}
+
 // Transações do mês: tabela em telas largas, lista agrupada por dia no celular.
 // memo: só re-renderiza quando as transações (ou categorias) mudam, não a cada clique no painel
 // Os filtros ficam no painel (`filters`/`onFiltersChange`), que os muda também ao
@@ -111,12 +138,13 @@ function useHideTransfers() {
 // `outsideToggle`: interruptor de ocultar o que fica fora dos totais, e essas linhas
 // esmaecidas (a visão mensal). Desligado numa lista só de extraordinários (Patrimônio).
 // `withYear`: a data com o ano (lista de vários meses).
+// `dayView`: o alternador "Transações / Por dia" (a visão Mensal).
 // `pageSize`: mostra só as primeiras N linhas (já filtradas e ordenadas), com um botão
 // para mostrar mais. Para listas longas (um ano tem milhares): montar todas de uma vez
 // travava a página. Busca, filtros e ordenação continuam valendo para a lista inteira.
 const dayText = (date, withYear) => (withYear ? `${dateShort(date).slice(0, 6)}${date.slice(2, 4)}` : dateShort(date).slice(0, 5))
 export default memo(function TransactionList({ transactions, categories, onChanged, editable = false,
-  filters, onFiltersChange, outsideToggle = true, withYear = false, pageSize = null }) {
+  filters, onFiltersChange, outsideToggle = true, withYear = false, pageSize = null, dayView = false }) {
   // Só o layout da tela atual é montado (tabela ou lista do celular): centenas de
   // linhas em dobro deixavam a troca de mês lenta
   const wide = useMediaQuery('(min-width: 768px)')
@@ -195,6 +223,65 @@ export default memo(function TransactionList({ transactions, categories, onChang
     }
     return [...groups]
   }, [sorted, byDate])
+  // Visão por dia: uma linha por dia, fechada; os dias seguem a ordem da data (na ordem
+  // por outra coluna, do mais antigo), e as transações de cada um, a ordem escolhida
+  const [view, setView] = useView()
+  const days = dayView && view === 'days'
+  const [openDays, setOpenDays] = useState(() => new Set())
+  const dayGroups = useMemo(() => {
+    if (!days) return null
+    const groups = new Map()
+    for (const t of sorted) {
+      const day = t.date.slice(0, 10)
+      if (!groups.has(day)) groups.set(day, { day, items: [], inflow: 0, outflow: 0 })
+      const g = groups.get(day)
+      g.items.push(t)
+      if (!dim(t)) {
+        if (t.flow > 0) g.inflow += t.flow
+        else g.outflow -= t.flow
+      }
+    }
+    const desc = sort[0]?.key === 'date' && sort[0].dir === 'desc'
+    return [...groups.values()].sort((a, b) => (desc ? b.day.localeCompare(a.day) : a.day.localeCompare(b.day)))
+    // dim depende só de outsideToggle
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sorted, days, sort, outsideToggle])
+  const toggleDay = (day) => setOpenDays((s) => {
+    const next = new Set(s)
+    if (next.has(day)) next.delete(day)
+    else next.add(day)
+    return next
+  })
+  const allOpen = dayGroups?.length > 0 && dayGroups.every((g) => openDays.has(g.day))
+  const dayLabel = (g) => (
+    <>
+      <ChevronRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', openDays.has(g.day) && 'rotate-90')} />
+      <span className="min-w-0 truncate font-medium capitalize">{withYear ? dateWithWeekday(g.day) : dayHeader(g.day)}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">
+        {g.items.length} {g.items.length === 1 ? 'transação' : 'transações'}
+      </span>
+    </>
+  )
+
+  const tableRow = (t) => (
+    <TableRow key={t.id} onClick={openRow(t)} className={cn('cursor-pointer', dim(t) && 'text-muted-foreground')}>
+      <TableCell className="tabular text-muted-foreground">
+        {dayText(t.date, withYear)}
+      </TableCell>
+      <TableCell>
+        <div className="flex items-center gap-2">
+          <DetailButton t={t} onOpen={setOpened} className="truncate" />
+          <Tags t={t} outside={outsideToggle} />
+        </div>
+      </TableCell>
+      <TableCell className="truncate text-muted-foreground">
+        <CategoryPicker t={t} categories={categories} onChanged={onChanged} editable={editable} hint={ruleHint(t)} />
+      </TableCell>
+      <TableCell className="truncate text-muted-foreground" title={accountText(t)}>{accountText(t)}</TableCell>
+      <TableCell className="text-right"><Amount t={t} /></TableCell>
+    </TableRow>
+  )
+
   const mobileRow = (t, showDate) => (
     <li key={t.id} onClick={openRow(t)}
       className={cn('flex cursor-pointer items-start justify-between gap-3 py-2.5', dim(t) && 'opacity-60')}>
@@ -234,8 +321,8 @@ export default memo(function TransactionList({ transactions, categories, onChang
         <MobileFilters columns={COLUMNS} active={anyActive(filters)} sections={sections} onOpenChange={setHolding} />
         <MobileSort options={MOBILE_SORTS} sort={sort} onChange={setSort} active={!isDefaultSort} />
       </div>
-      {(movementCount > 0 || showResetSort) && (
-        <div className="flex items-center gap-2">
+      {(movementCount > 0 || showResetSort || dayView) && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
           {movementCount > 0 && (
             <>
               <Switch id="hide-transfers" size="sm" checked={hideTransfers} onCheckedChange={setHideTransfers} />
@@ -245,12 +332,28 @@ export default memo(function TransactionList({ transactions, categories, onChang
               </Label>
             </>
           )}
-          {showResetSort && (
-            <button type="button" onClick={() => setSort(DEFAULT_SORT)}
-              className="ml-auto shrink-0 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-              Voltar à ordem por data
-            </button>
-          )}
+          <div className="ml-auto flex shrink-0 items-center gap-3">
+            {showResetSort && (
+              <button type="button" onClick={() => setSort(DEFAULT_SORT)}
+                className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+                Voltar à ordem por data
+              </button>
+            )}
+            {days && dayGroups.length > 0 && (
+              <button type="button" onClick={() => setOpenDays(allOpen ? new Set() : new Set(dayGroups.map((g) => g.day)))}
+                className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+                {allOpen ? 'Recolher todos' : 'Expandir todos'}
+              </button>
+            )}
+            {dayView && (
+              <Tabs value={view} onValueChange={setView}>
+                <TabsList aria-label="Como mostrar as transações">
+                  <TabsTrigger value="list">Transações</TabsTrigger>
+                  <TabsTrigger value="days">Por dia</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            )}
+          </div>
         </div>
       )}
       <FilterChips filters={filters} set={set} shown={filtered.length} total={searched.length} />
@@ -260,7 +363,22 @@ export default memo(function TransactionList({ transactions, categories, onChang
       <div ref={resultsRef} className={cn('space-y-4', anchorClass)}
         style={{ minHeight: Math.max(holding ? heldHeight.current : 0, sortHeight) || undefined }}>
       {/* Celular: lista por dia (ou corrida, se ordenada por outra coluna) */}
-      {!wide && (byDay ? (
+      {!wide && days && (
+        <ul className="divide-y">
+          {dayGroups.map((g) => (
+            <li key={g.day}>
+              <button type="button" onClick={() => toggleDay(g.day)} aria-expanded={openDays.has(g.day)}
+                className="flex w-full items-center gap-2 py-3 text-left">
+                {dayLabel(g)}
+                <span className="ml-auto" />
+                <DayTotals group={g} />
+              </button>
+              {openDays.has(g.day) && <ul className="mb-2 divide-y border-t pl-6">{g.items.map((t) => mobileRow(t, false))}</ul>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!wide && !days && (byDay ? (
       <div className="space-y-5">
         {byDay.map(([day, items]) => (
           <section key={day}>
@@ -295,24 +413,19 @@ export default memo(function TransactionList({ transactions, categories, onChang
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sorted.map((t) => (
-                <TableRow key={t.id} onClick={openRow(t)} className={cn('cursor-pointer', dim(t) && 'text-muted-foreground')}>
-                  <TableCell className="tabular text-muted-foreground">
-                    {dayText(t.date, withYear)}
-                  </TableCell>
-                  <TableCell>
+              {days ? dayGroups.flatMap((g) => [
+                <TableRow key={g.day} onClick={() => toggleDay(g.day)} aria-expanded={openDays.has(g.day)}
+                  className="cursor-pointer">
+                  <TableCell colSpan={COLUMNS.length}>
                     <div className="flex items-center gap-2">
-                      <DetailButton t={t} onOpen={setOpened} className="truncate" />
-                      <Tags t={t} outside={outsideToggle} />
+                      {dayLabel(g)}
+                      <span className="ml-auto" />
+                      <DayTotals group={g} />
                     </div>
                   </TableCell>
-                  <TableCell className="truncate text-muted-foreground">
-                    <CategoryPicker t={t} categories={categories} onChanged={onChanged} editable={editable} hint={ruleHint(t)} />
-                  </TableCell>
-                  <TableCell className="truncate text-muted-foreground" title={accountText(t)}>{accountText(t)}</TableCell>
-                  <TableCell className="text-right"><Amount t={t} /></TableCell>
-                </TableRow>
-              ))}
+                </TableRow>,
+                ...(openDays.has(g.day) ? g.items.map(tableRow) : []),
+              ]) : sorted.map(tableRow)}
             </TableBody>
           </Table>
         </div>

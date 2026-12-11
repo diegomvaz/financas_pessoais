@@ -154,6 +154,11 @@ os vizinhos do mês atual ficam guardados, então abrem na hora.
 
 ### Lista de transações
 
+- **Transações / Por dia** (na visão Mensal): em **Por dia**, cada dia vira uma linha com
+  o número de transações e o total do dia (o que conta nos totais do mês: o que fica fora
+  deles, esmaecido, não entra). Clique no dia para ver as transações dele, ou em
+  **Expandir todos**. Busca, filtros e ordenação continuam valendo: a ordem vale dentro
+  de cada dia, e os dias seguem a data. A escolha fica salva no navegador.
 - **Buscar**: o campo no topo procura na descrição, na categoria e na conta.
 - **Ordenar**: a lista começa por data, da mais antiga para a mais recente. Clique
   no cabeçalho de uma coluna; clique de novo para inverter e uma terceira vez para
